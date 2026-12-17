@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baba Rips Puzzle economy</title>
+<meta name="claude:search" content="A config and simulator for a limited-time puzzle event in a box-opening game, laid out like the economy spreadsheet: core inputs, puzzles with shards per piece, shard sources with missions, Chase and MiniGame ladders, and player assumptions. A Monte Carlo run of players shows completion rates per puzzle and spend band, spend to finish, shard source mix and prize cost.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3ece8);--mut:light-dark(#5d5d5d,#b3a8a2);--ver:light-dark(#e8400f,#ff6a3d);--ln:light-dark(#e3e3e3,#3a2e29);--pan:light-dark(#f6f5f2,#1d1613);--pan2:light-dark(#ecebe7,#2a201c);--amb:light-dark(#fff6df,#3a2a10);--ambl:light-dark(#e2c27a,#7a5a20);--ok:light-dark(#1d7a3a,#6fd08f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}h3{font-size:20px;margin:0 0 8px}
+.w{max-width:1280px;margin:0 auto;padding:0 max(14px,2.5vw)}
+header{background:var(--ver);color:#fff;padding:18px 0 14px}
+header p{margin:4px 0 0;font-size:15px;max-width:80ch}
+.bar0{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:14px;align-items:end;padding:10px 0}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .acts{grid-column:1/-1}}
+.k b{display:block;font:800 clamp(22px,2.6vw,30px)/1 "Sofia Sans Condensed",sans-serif;color:var(--ver)}
+.k span{display:block;font-size:12.5px;color:var(--mut)}
+.k em{display:block;font-style:normal;font-size:12px;min-height:1.3em;color:var(--mut)}
+.k em .up{color:var(--ok)}.k em .dn{color:var(--ver)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+input,select,textarea{font:15px "Instrument Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:7px;padding:5px 8px;min-height:36px;width:100%}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+input.a{background:var(--amb);border-color:var(--ambl)}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--ver)}
+:focus-visible{outline:3px solid var(--ver);outline-offset:1px}
+.btn{min-height:36px;padding:6px 12px;border-radius:7px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);font:600 14px "Instrument Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.s{min-height:30px;padding:3px 9px;font-size:13px}
+.x{border:0;background:none;color:var(--mut);font:600 18px/1 sans-serif;cursor:pointer;min-width:30px;min-height:30px;border-radius:6px}
+.x:hover{background:var(--pan2);color:var(--ver)}
+.tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:2px solid var(--ln);margin-top:16px}
+.tabs button{min-height:40px;padding:6px 16px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--mut);font:600 15px "Instrument Sans",sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ver)}
+.tab{padding:16px 0 40px}
+.card{border:1px solid var(--ln);border-radius:10px;padding:14px;margin:0 0 16px;background:var(--bg)}
+.card>h3{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card>h3 small{font:400 13px "Instrument Sans",sans-serif;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;align-items:start}
+.grid .card{margin:0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.fields label{display:block;font-size:13px;font-weight:600;color:var(--mut)}
+.fields label input{margin-top:3px}
+.out{display:flex;align-items:center;justify-content:flex-end;min-height:36px;margin-top:3px;padding:5px 8px;border-radius:7px;background:var(--pan);font:600 15px "Instrument Sans";color:var(--ink);font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 7px;border-bottom:1px solid var(--ln);text-align:right;vertical-align:middle}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;font-size:12.5px;color:var(--mut);white-space:nowrap}
+td input{max-width:96px;margin-left:auto;display:block}
+td input.t{max-width:260px;text-align:left;margin-left:0}
+td.c{color:var(--ink)}
+tr.tot td{font-weight:600;border-top:2px solid var(--ln);border-bottom:0}
+td.h{font-weight:600}
+.flag{color:var(--ver);font-weight:600;font-size:12.5px;display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.note{color:var(--mut);font-size:13px;margin:8px 0 0}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin:10px 0 0}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--ln)}
+.lg .ia{background:var(--amb);border-color:var(--ambl)}.lg .ic{background:var(--pan)}
+.mix div{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) 3em;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.mix div span:last-child{text-align:right}
+.mb{height:14px;background:var(--pan);border-radius:4px;overflow:hidden}.mb i{display:block;height:100%;background:var(--ver)}
+.d{display:block;font-size:11.5px;color:var(--mut)}.d.up{color:var(--ok)}.d.dn{color:var(--ver)}
+details{border-top:1px solid var(--ln)}details:last-of-type{border-bottom:1px solid var(--ln)}
+summary{cursor:pointer;min-height:46px;display:flex;align-items:center;gap:8px;font:800 19px "Sofia Sans Condensed",sans-serif;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--pan2);font:600 15px "Instrument Sans",sans-serif}
+details[open] summary::before{content:"−"}
+.in{padding:2px 0 16px}
+.f{background:var(--pan);border-radius:8px;padding:10px 12px;margin:6px 0}.f b{display:block}.f code{font-size:13px}
+.slider{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:2px 2px 12px;overscroll-behavior-x:contain}
+.slider .card{flex:0 0 min(440px,92vw);scroll-snap-align:start;margin:0;display:flex;flex-direction:column;min-height:0}
+.slider .card .tw{overflow-y:auto;min-height:0;flex:1 1 auto}
+.slider .card .tw thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+.slider .card .tw tr.tot td{position:sticky;bottom:0;background:var(--bg)}
+.slider .card h3{flex-direction:column;align-items:stretch}
+.slider .card h3 small{text-align:left}
+.pzn{display:flex;gap:6px;align-items:center;margin-left:auto}
+.pzn .btn{min-width:38px}
+.pg{display:grid;grid-template-columns:repeat(3,76px);justify-content:center;gap:6px;padding:4px}
+.pc{position:relative;background:var(--pan);border:1px solid var(--ln);border-radius:8px;padding:13px 3px 4px;display:flex;flex-direction:column;align-items:center;gap:0;min-height:50px}
+.pc .n{position:absolute;top:2px;left:5px;font:600 10px "Instrument Sans",sans-serif;color:var(--mut)}
+.pc .x{position:absolute;top:0;right:0;font-size:12px;min-width:18px;min-height:18px;padding:0}
+.pc .pr{display:flex;align-items:center;gap:2px}.pc svg{width:13px;height:13px;fill:var(--ver);flex:none}
+.pc input{width:100%;max-width:52px;text-align:center;font:700 15px "Instrument Sans",sans-serif;padding:2px 4px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink)}
+.pc input:hover{border-color:var(--ln)}.pc input:focus{border-color:var(--ver);background:var(--bg);outline:none}
+.pc small{font-size:10.5px;color:var(--mut)}
+.pc.add{justify-content:center;padding:4px;border-style:dashed;background:none;color:var(--mut);font:600 12px "Instrument Sans",sans-serif;cursor:pointer}
+.pc.add:hover{color:var(--ink);border-color:var(--mut)}
+.pst{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 10px;margin:12px 0 0;padding:10px 2px 0;border-top:1px solid var(--ln);font-size:12px}
+.pst>div{display:flex;flex-direction:column;gap:1px}
+.pst dt{color:var(--mut);line-height:1.25}.pst dd{margin:0;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+.pst .hd{grid-column:1/-1;font:600 11px "Instrument Sans",sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin-top:6px}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots button{border:1px solid var(--ln);background:var(--bg);color:var(--ink);border-radius:999px;padding:3px 10px;font:600 13px "Instrument Sans";cursor:pointer;min-height:30px}
+@media(max-width:520px){.pst{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.slider{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="w">
+ <h1>Baba Rips Puzzle economy</h1>
+ <p>Change any white or amber cell. Everything else is calculated, and the simulated players update the results.</p>
+</div></header>
+<div class="bar0"><div class="w"><div class="kpis" id="kpis"></div></div></div>
+<main class="w">
+ <div class="tabs" role="tablist">
+  <button role="tab" id="tb-res" aria-controls="tab-res" aria-selected="true">Results</button>
+  <button role="tab" id="tb-eco" aria-controls="tab-eco" aria-selected="false">Economy</button>
+  <button role="tab" id="tb-pz" aria-controls="tab-pz" aria-selected="false">Puzzles</button>
+  <button role="tab" id="tb-src" aria-controls="tab-src" aria-selected="false">Sources</button>
+  <button role="tab" id="tb-pl" aria-controls="tab-pl" aria-selected="false">Players</button>
+  <button role="tab" id="tb-more" aria-controls="tab-more" aria-selected="false">How it works</button>
+ </div>
+ <div class="tab" role="tabpanel" id="tab-res" aria-labelledby="tb-res"></div>
+ <div class="tab" role="tabpanel" id="tab-eco" aria-labelledby="tb-eco" hidden></div>
+ <div class="tab" role="tabpanel" id="tab-pz" aria-labelledby="tb-pz" hidden></div>
+ <div class="tab" role="tabpanel" id="tab-src" aria-labelledby="tb-src" hidden></div>
+ <div class="tab" role="tabpanel" id="tab-pl" aria-labelledby="tb-pl" hidden></div>
+ <div class="tab" role="tabpanel" id="tab-more" aria-labelledby="tb-more" hidden></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const KEY='babaRipsPuzzle.v8',BKEY='babaRipsPuzzle.v8.base';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'n/a';
+const pct=(x,d=1)=>isFinite(x)?(x*100).toFixed(d)+'%':'n/a';
+const usd=x=>isFinite(x)?'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'n/a';
+const usd0=x=>isFinite(x)?'$'+x.toLocaleString('en-US',{maximumFractionDigits:0}):'n/a';
+const list=s=>String(s??'').split(/[,\s]+/).filter(x=>x.trim()!=='').map(num);
+const sum=a=>a.reduce((s,x)=>s+x,0);
+function DEF(){return{v:8,rtp:90,rewardPct:10,spendPerShard:1,days:7,share:60,
+ puzzles:[
+  {name:'Puzzle 1',shards:[14,16,14,20,34,38]},
+  {name:'Puzzle 2',shards:[6,9,15,18,21,24,27,30,33,36,39,42]},
+  {name:'Puzzle 3',shards:[3,5,7,9,10,14,16,17,21,28,35,38,41,47,55]},
+  {name:'Puzzle 4',shards:[5,7,10,12,14,17,19,21,24,29,33,38,43,52,71,81]},
+  {name:'Puzzle 5',shards:[7,13,20,23,26,33,39,46,52,59,66,72,79,85,92,98,105,118,131,147]}],
+ crm:[{name:'Dynamo',shards:10,claim:80},{name:'Mailing',shards:10,claim:20},{name:'Push',shards:10,claim:30},{name:'SMS',shards:10,claim:20}],
+ buy:{shards:128},
+ missions:[{s:1,t:[1,3,5,8,15]},{s:1,t:[1,5,10,10,20]},{s:1,t:[5,15,20,30,75]},{s:2,t:[10,30,50,100,200]},{s:3,t:[15,50,100,150,300]}],
+ chase:{days:'1, 6',win:1,steps:[
+  {t:'Open X Boxes',e:1,s:2},{t:'Reach X Box Tokens in Item Reveals',e:1,s:4},{t:'Spend X Box Tokens',e:9,s:8},{t:'Open X Boxes',e:0,s:12},{t:'Spend X Box Tokens',e:29,s:36},
+  {t:'Reach X Box Tokens in Item Reveals',e:58,s:84},{t:'Spend X Box Tokens',e:87,s:120},{t:'Reach X Box Tokens in Item Reveals',e:116,s:357},{t:'Spend X Box Tokens',e:174,s:477},{t:'Reach X Box Tokens in Item Reveals',e:232,s:955}]},
+ mini:{days:'3',gate:true,steps:[{e:2,s:2},{e:2,s:3},{e:15,s:6},{e:0,s:10},{e:47,s:29},{e:94,s:68},{e:142,s:97},{e:189,s:291},{e:283,s:388},{e:377,s:776}]},
+ bands:[
+  {name:'$0 to $35 a day',roof:32,share:70,act:60,lo:1,hi:35,buy:5},
+  {name:'$35 to $100',roof:103,share:15,act:65,lo:35,hi:100,buy:10},
+  {name:'$100 to $200',roof:185,share:7,act:70,lo:100,hi:200,buy:15},
+  {name:'$200 to $300',roof:298,share:4,act:75,lo:200,hi:300,buy:20},
+  {name:'$300+',roof:610,share:4,act:80,lo:300,hi:900,buy:25}],
+ noise:0.6,n:10000,seed:7}}
+
+/* ---------- design: everything calculated from the inputs ---------- */
+function design(C){
+ const edge=1-num(C.rtp)/100,rp=num(C.rewardPct)/100,sps=Math.max(0,num(C.spendPerShard)),k=edge*rp,sv=k*sps,days=Math.max(1,Math.round(num(C.days)));
+ let cs=0,cv=0,cg=0;
+ const P=C.puzzles.map(p=>{
+  let cum=0,csp=0;
+  const pieces=p.shards.map(x=>{const g=Math.max(0,Math.round(num(x)));cum+=g;csp+=g*sps;return{g,v:g*sv,spend:g*sps,cum,csp}});
+  const S=cum,reward=S*sv,spend=S*sps;cs+=spend;cv+=reward;cg+=S;
+  return{pieces,S,reward,spend,loss:spend*edge,net:spend*edge-reward,cumSpend:cs,cumReward:cv,cumS:cg,perDay:cs/days};
+ });
+ const crm=C.crm.map(c=>({name:c.name,s:Math.max(0,Math.round(num(c.shards))),claim:Math.min(100,Math.max(0,num(c.claim)))}));
+ const buyS=Math.max(0,Math.round(num(C.buy.shards)));
+ const mis=C.missions.map(m=>Math.max(0,Math.round(num(m.s)))),misSum=sum(mis);
+ const bandCum=C.bands.map((b,bi)=>{let c=0;return C.missions.map(m=>c+=Math.max(0,num(m.t[bi])))});
+ const lad=steps=>{let ce=0,s2=0;return steps.map(x=>{const e=Math.max(0,num(x.e)),s=Math.max(0,Math.round(num(x.s)));ce+=e;s2+=s;return{e,s,ce,cs:s2}})};
+ const chaseLad=lad(C.chase.steps),miniLad=lad(C.mini.steps);
+ const dayset=s=>{const o=new Array(days).fill(false);list(s).forEach(x=>{const d=Math.round(x)-1;if(d>=0&&d<days)o[d]=true});return o};
+ const chaseOn=dayset(C.chase.days),miniOn=dayset(C.mini.days);
+ return{P,T:cg,V:cv,days,crm,buyS,mis,misSum,bandCum,chaseLad,miniLad,chaseOn,miniOn,edge,rp,k,sv,sps};
+}
+const srcList=()=>[...C.crm.map((c,i)=>['crm'+i,c.name]),['missions','Daily missions'],['chase','Chase'],['mini','MiniGame'],['buy','Purchases']];
+
+/* ---------- simulation ---------- */
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function simulate(C,D){
+ const R0=rng(num(C.seed)||1),N=Math.max(100,Math.round(num(C.n))),days=D.days,L=D.P.length;
+ const gauss=()=>{let u=0,v=0;while(!u)u=R0();v=R0();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+ const shares=C.bands.map(b=>Math.max(0,num(b.share))),shT=sum(shares)||1;
+ const need=D.P.map(p=>p.cumS);
+ const sig=Math.max(0,num(C.noise)),win=Math.max(1,Math.round(num(C.chase.win)));
+ const chaseL=D.chaseOn.map(o=>o?D.chaseLad:null),miniL=D.miniOn.map(o=>o?D.miniLad:null);
+ const R={N,L,need,done:new Array(L).fill(0),cost:D.P.map(()=>[]),seg:C.bands.map(()=>({n:0,spend:0,shards:0,done:new Array(L).fill(0)})),
+  src:Object.fromEntries(srcList().map(s=>[s[0],0])),turn:0,prizes:0,near:0,spends:[],shards:0,payers:0,chaseFull:0};
+ for(let i=0;i<N;i++){
+  let u=R0()*shT,si=0;while(si<shares.length-1&&u>shares[si]){u-=shares[si];si++}
+  const B=C.bands[si],cum=D.bandCum[si],act=num(B.act)/100,buy=num(B.buy)/100;
+  const typ=num(B.lo)+R0()*(num(B.hi)-num(B.lo));
+  const sp=[],on=[];
+  for(let d=0;d<days;d++){const a=R0()<act;on.push(a);sp.push(a?Math.max(0,typ*Math.exp(sig*gauss()-sig*sig/2)):0)}
+  const dsh=new Array(days).fill(0);let chaseDoneDay=Infinity;
+  const add=(d,k,x)=>{if(x>0){dsh[d]+=x;R.src[k]+=x}};
+  for(let d=0;d<days;d++){
+   if(on[d]){
+    D.crm.forEach((c,ci)=>{if(c.s>0&&R0()<c.claim/100)add(d,'crm'+ci,c.s)});
+    let m=0;cum.forEach((t,k)=>{if(sp[d]>0&&sp[d]>=t-1e-9)m+=D.mis[k]});add(d,'missions',m);
+    if(D.buyS>0&&R0()<buy)add(d,'buy',D.buyS);
+   }
+   for(const [L2,key,isMini] of [[chaseL,'chase',false],[miniL,'mini',true]]){
+    const lad=L2[d];if(!lad||!lad.length)continue;
+    if(isMini&&C.mini.gate&&!(chaseDoneDay<=d))continue;
+    const end=Math.min(days-1,d+win-1);let w=0;for(let k=d;k<=end;k++)w+=sp[k];
+    let got=0,all=true;for(const s of lad){if(w>0&&w>=s.ce-1e-9)got=s.cs;else{all=false;break}}
+    add(end,key,got);if(!isMini&&all&&w>0)chaseDoneDay=Math.min(chaseDoneDay,end);
+   }
+  }
+  if(chaseDoneDay<Infinity)R.chaseFull++;
+  let cs=0,cp=0,lvl=0;const seg=R.seg[si];
+  for(let d=0;d<days;d++){
+   const s0=cs,p0=cp;cs+=dsh[d];cp+=sp[d];
+   while(lvl<L&&cs>=need[lvl]-1e-9){const f=dsh[d]>0?(need[lvl]-s0)/dsh[d]:1;R.cost[lvl].push(p0+f*sp[d]);R.done[lvl]++;seg.done[lvl]++;R.prizes+=D.P[lvl].reward;lvl++}
+  }
+  if(lvl<L){const base=lvl?need[lvl-1]:0,last=D.P[lvl].pieces.at(-1)?.g||0;if(need[lvl]-cs<=last&&cs>base)R.near++}
+  seg.n++;seg.spend+=cp;seg.shards+=cs;if(cp>0)R.payers++;
+  R.turn+=cp;R.shards+=cs;R.spends.push(cp);
+ }
+ return R;
+}
+const med=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const mean=a=>a.length?sum(a)/a.length:NaN;
+const q=(a,p)=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
+
+/* ---------- state ---------- */
+let C,D,R,B=null;
+function valid(x){return x&&Array.isArray(x.puzzles)&&Array.isArray(x.crm)&&Array.isArray(x.missions)&&Array.isArray(x.bands)&&x.chase&&x.mini&&x.buy}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))return Object.assign(DEF(),x,{v:8})}catch(e){}return DEF()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}}
+try{B=JSON.parse(localStorage.getItem(BKEY))}catch(e){B=null}
+function getP(path){return path.split('.').reduce((o,k)=>o?.[k],C)}
+function setP(path,val){const ks=path.split('.'),last=ks.pop();const o=ks.reduce((o,k)=>o[k],C);o[last]=val}
+
+/* ---------- building blocks ---------- */
+const inp=(path,{a=false,type='number',label='',cls=''}={})=>{const v=getP(path);
+ if(type==='check')return `<input type="checkbox" data-k="${path}" data-type="check" ${v?'checked':''} aria-label="${esc(label)}">`;
+ return `<input ${type==='text'?'type="text"':'type="number" step="any" inputmode="decimal"'} class="${a?'a':''} ${cls}" data-k="${path}" data-type="${type}" value="${esc(v)}" aria-label="${esc(label)}">`};
+const ic=(path,o={})=>`<td>${inp(path,o)}</td>`;
+const oc=(key,cls='c')=>`<td class="${cls}" data-o="${key}"></td>`;
+const os=key=>`<span data-o="${key}"></span>`;
+const fld=(label,path,o={})=>`<label>${label}${inp(path,{label,...o})}</label>`;
+const out=(label,key)=>`<label>${label}<span class="out" data-o="${key}"></span></label>`;
+const xb=(act,label)=>`<button class="x" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}">×</button>`;
+const bt=(act,label,cls='btn s')=>`<button class="${cls}" data-act="${act}">${label}</button>`;
+function bandOf(daily){const i=C.bands.findIndex((b,k)=>k===C.bands.length-1||daily<num(b.hi));return i<0?C.bands.length-1:i}
+
+/* ---------- Economy tab ---------- */
+function rEco(){
+ $('#tab-eco').innerHTML=`<div class="card"><h3>Core inputs</h3>
+  <div class="fields">
+   ${fld('RTP %','rtp')}
+   ${fld('Reward % given back','rewardPct')}
+   ${fld('Spend per shard ($)','spendPerShard')}
+   ${out('$ value per shard','sv')}
+   ${fld('Event days','days',{a:1})}
+  </div>
+  <p class="note">$ per shard = reward % × house edge × spend per shard. House edge = 100% − RTP.</p></div>
+ <div class="card"><h3>Puzzles, calculated ${bt('go-pz','Edit pieces')}</h3><div class="scroll"><table id="tEco"></table></div></div>
+ <details><summary>Size the puzzles from Amihai's spend roofs</summary><div class="in">
+  <div class="fields">${fld('Share of the band roof a finisher spends, %','share',{a:1})}</div>
+  <div class="row">${bt('sizePz','Resize shards to the roofs','btn')}<span class="note" id="sizeNote" style="margin:0"></span></div>
+  <p class="note">Puzzle N is sized for spend band N: cumulative spend = roof per day × event days × share. Each piece keeps its share of the puzzle. This overwrites the shards, so pin a baseline first.</p>
+ </div></details>`;
+}
+function fillEco(){
+ const t=$('#tEco');if(!t)return;
+ t.innerHTML=`<thead><tr><th>Puzzle</th><th>Pieces</th><th>Shards</th><th>Reward</th><th>Spend to earn it</th><th>Player loss</th><th>Net loss</th><th>Cumulative spend</th><th>Per day to finish</th></tr></thead><tbody>`+
+ D.P.map((p,i)=>{const want=Math.min(i,C.bands.length-1),bi=bandOf(p.perDay),bad=bi!==want;
+  return `<tr><td>${esc(C.puzzles[i].name)}</td><td>${p.pieces.length}</td><td>${fmt(p.S)}</td><td>${usd(p.reward)}</td><td>${usd0(p.spend)}</td><td>${usd(p.loss)}</td><td>${usd(p.net)}</td><td>${usd0(p.cumSpend)}</td><td>${usd0(p.perDay)}${bad?`<span class="flag">falls in ${esc(C.bands[bi].name)}</span>`:''}</td></tr>`}).join('')+
+ `<tr class="tot"><td>Total</td><td>${fmt(sum(D.P.map(p=>p.pieces.length)))}</td><td>${fmt(D.T)}</td><td>${usd(D.V)}</td><td>${usd0(D.P.at(-1)?.cumSpend)}</td><td>${usd(sum(D.P.map(p=>p.loss)))}</td><td>${usd(sum(D.P.map(p=>p.net)))}</td><td></td><td></td></tr></tbody>`;
+}
+
+/* ---------- Puzzles tab ---------- */
+function rPz(){
+ const sc=$('#pzSlider')?.scrollLeft||0;
+ const st=(l,k,a='data-o')=>`<div><dt>${l}</dt><dd ${a}="${k}"></dd></div>`;
+ $('#tab-pz').innerHTML=`<div class="row" style="margin:0 0 12px">${bt('addPz','Add a puzzle','btn')}${bt('delPz','Remove the last puzzle','btn')}
+  <div class="dots" aria-label="Jump to a puzzle">${C.puzzles.map((p,i)=>`<button data-act="goPz.${i}">${i+1}</button>`).join('')}</div>
+  <div class="pzn"><button class="btn" data-act="slide.-1" aria-label="Previous puzzles">‹</button><button class="btn" data-act="slide.1" aria-label="Next puzzles">›</button></div></div>
+ <div class="slider" id="pzSlider" tabindex="0" aria-label="Puzzles, slide left and right">`+C.puzzles.map((p,i)=>`<div class="card" id="pzc${i}"><h3>${inp(`puzzles.${i}.name`,{type:'text',label:'Puzzle name'})}<small>${os(`pz${i}.sum`)}</small></h3>
+  <div class="tw"><div class="pg">`+
+  p.shards.map((x,k)=>`<div class="pc"><span class="n">${k+1}</span>${p.shards.length>1?xb(`delPiece.${i}.${k}`,`Remove piece ${k+1}`):''}<span class="pr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5a2 2 0 0 1 4 0V5h4a1 1 0 0 1 1 1v4h-1.5a2 2 0 0 0 0 4H19v4a1 1 0 0 1-1 1h-4v-1.5a2 2 0 0 0-4 0V19H6a1 1 0 0 1-1-1v-4h1.5a2 2 0 0 0 0-4H5V6a1 1 0 0 1 1-1h4z"/></svg>${inp(`puzzles.${i}.shards.${k}`,{label:`${p.name} piece ${k+1} shards`})}</span><small data-o="pz${i}.${k}.v"></small></div>`).join('')+
+  `<button class="pc add" data-act="addPiece.${i}" aria-label="Add a piece to ${esc(p.name)}">+ Piece</button></div></div>
+  <dl class="pst"><span class="hd">This puzzle</span>${st('Shards','pz'+i+'.g')}${st('Spend to fill it','pz'+i+'.sp')}${st('Reward','pz'+i+'.v')}${st('Player loss','pz'+i+'.ls')}${st('Net loss','pz'+i+'.nt')}
+  <span class="hd">From the event start</span>${st('Spend to finish','pz'+i+'.csp')}${st('Rewards so far','pz'+i+'.cv')}${st('Spend per day','pz'+i+'.pd')}
+  <span class="hd">Simulated players</span>${st('Finish rate','pzr'+i+'.fin','data-r')}${st('Median spend','pzr'+i+'.med','data-r')}</dl></div>`).join('')+`</div><p class="note">Type shards straight into each piece. Pieces fill left to right, top to bottom, then the next puzzle starts.</p>`;
+ const sl=$('#pzSlider');if(sl)sl.scrollLeft=sc;
+}
+
+/* ---------- Sources tab ---------- */
+function ladder(key,typed){
+ return `<div class="scroll"><table><thead><tr><th>Step</th>${typed?'<th>Mission type</th>':''}<th>Spend ($)</th><th>Shards</th><th>Cum. spend</th><th>Cum. shards</th><th></th></tr></thead><tbody>`+
+ C[key].steps.map((s,k)=>`<tr><td>${k+1}</td>${typed?ic(`${key}.steps.${k}.t`,{type:'text',cls:'t',label:`Step ${k+1} type`}):''}${ic(`${key}.steps.${k}.e`,{label:`Step ${k+1} spend`})}${ic(`${key}.steps.${k}.s`,{label:`Step ${k+1} shards`})}${oc(`${key}.${k}.ce`)}${oc(`${key}.${k}.cs`)}<td>${C[key].steps.length>1?xb(`delStep.${key}.${k}`,`Remove step ${k+1}`):''}</td></tr>`).join('')+
+ `<tr class="tot"><td>Total</td>${typed?'<td></td>':''}${oc(`${key}.te`,'')}${oc(`${key}.ts`,'')}<td></td><td></td><td></td></tr></tbody></table></div>
+ <div class="row">${bt(`addStep.${key}`,'+ Add a step')}</div>`;
+}
+function rSrc(){
+ $('#tab-src').innerHTML=`<div class="cols">
+ <div class="card"><h3>Daily gifts and purchases</h3>
+  <table><thead><tr><th>Source</th><th>Shards per day</th><th>Players who collect it, %</th><th>$ value</th></tr></thead><tbody>`+
+  C.crm.map((c,i)=>`<tr><td>${esc(c.name)}</td>${ic(`crm.${i}.shards`,{label:`${c.name} shards`})}${ic(`crm.${i}.claim`,{a:1,label:`${c.name} collected %`})}${oc(`crm${i}.v`)}</tr>`).join('')+
+  `<tr><td>Purchases</td>${ic('buy.shards',{label:'Purchase shards'})}<td class="c" style="font-size:12.5px;color:var(--mut)">by band, Players tab</td>${oc('buy.v')}</tr></tbody></table>
+  <p class="note">Collected % is the chance a player opens that gift on a day they play.</p></div>
+ <div class="card"><h3>Shard supply ${'<small>most one player can earn</small>'}</h3><table id="tSup"></table></div>
+ </div>
+ <div class="card"><h3>Daily missions <small>spend target each day ($) by band</small></h3><div class="scroll"><table><thead><tr><th>Mission</th><th>Shards</th><th>$ value</th>${C.bands.map(b=>`<th>${esc(b.name)}</th>`).join('')}<th></th></tr></thead><tbody>`+
+  C.missions.map((m,k)=>`<tr><td>Mission ${k+1}</td>${ic(`missions.${k}.s`,{label:`Mission ${k+1} shards`})}${oc(`mis${k}.v`)}${C.bands.map((b,bi)=>ic(`missions.${k}.t.${bi}`,{label:`Mission ${k+1} target, ${b.name}`})).join('')}<td>${xb(`delMis.${k}`,`Remove mission ${k+1}`)}</td></tr>`).join('')+
+  `<tr class="tot"><td>Per day</td>${oc('mis.s','')}${oc('mis.v','')}${C.bands.map((b,bi)=>oc(`mis.c${bi}`,'')).join('')}<td></td></tr></tbody></table></div>
+  <div class="row">${bt('addMis','+ Add a mission')}<span class="note" style="margin:0">Missions clear in order once that day's spend reaches the running total.</span></div></div>
+ <div class="cols">
+ <div class="card"><h3>Chase</h3><div class="fields" style="margin-bottom:10px">${fld('Runs on days','chase.days',{type:'text'})}${fld('Open for (days)','chase.win',{a:1})}</div>${ladder('chase',true)}</div>
+ <div class="card"><h3>MiniGame</h3><div class="fields" style="margin-bottom:10px">${fld('Runs on days','mini.days',{type:'text'})}<label>Only after a full Chase<span class="out" style="justify-content:flex-start">${inp('mini.gate',{type:'check',label:'Only after a full Chase'})}</span></label></div>${ladder('mini',false)}</div>
+ </div>`;
+}
+function fillSup(){
+ const t=$('#tSup');if(!t)return;const days=D.days,nc=D.chaseOn.filter(Boolean).length,nm=D.miniOn.filter(Boolean).length;
+ const rows=[...D.crm.map(c=>[c.name,c.s*days]),['Daily missions',D.misSum*days],['Chase',(D.chaseLad.at(-1)?.cs||0)*nc],['MiniGame',(D.miniLad.at(-1)?.cs||0)*nm],['Purchases',D.buyS*days]];
+ const all=sum(rows.map(r=>r[1]));
+ t.innerHTML=`<thead><tr><th>Source</th><th>Event total</th><th>% of shards needed</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${fmt(r[1])}</td><td>${pct(D.T?r[1]/D.T:NaN,0)}</td></tr>`).join('')+
+ `<tr class="tot"><td>All sources</td><td>${fmt(all)}</td><td>${pct(D.T?all/D.T:NaN,0)}</td></tr><tr><td>Shards to finish everything</td><td>${fmt(D.T)}</td><td>100%</td></tr></tbody>`;
+}
+
+/* ---------- Players tab ---------- */
+function rPl(){
+ $('#tab-pl').innerHTML=`<div class="card"><h3>Spend bands <small>amber cells are guesses until Rips data exists</small></h3><div class="scroll"><table><thead><tr><th>Band</th><th>Roof per day ($)</th><th>Share of players %</th><th>Plays, % of days</th><th>Daily spend from ($)</th><th>to ($)</th><th>Buys on a play day %</th></tr></thead><tbody>`+
+ C.bands.map((b,i)=>`<tr><td>${esc(b.name)}</td>${ic(`bands.${i}.roof`,{label:'Roof'})}${ic(`bands.${i}.share`,{a:1,label:'Share'})}${ic(`bands.${i}.act`,{a:1,label:'Plays'})}${ic(`bands.${i}.lo`,{a:1,label:'From'})}${ic(`bands.${i}.hi`,{a:1,label:'To'})}${ic(`bands.${i}.buy`,{a:1,label:'Buys'})}</tr>`).join('')+
+ `</tbody></table></div></div>
+ <div class="card"><h3>Simulation</h3><div class="fields">${fld('Day-to-day spend swing','noise',{a:1})}${fld('Players simulated','n')}${fld('Random seed','seed')}</div>
+ <p class="note">Swing 0 means every play day is the typical spend. Same seed, same players.</p></div>`;
+}
+
+/* ---------- How it works ---------- */
+function rMore(){
+ const p=D.P[0],x=p?.pieces[0]||{g:0,v:0,spend:0},sv=+D.sv.toPrecision(4);
+ $('#tab-more').innerHTML=`<details open><summary>How the numbers are made</summary><div class="in">`+(p?`
+ <div class="f"><b>1. $ per shard</b>reward % × house edge × spend per shard<br><code>${fmt(num(C.rewardPct))}% × ${fmt(D.edge*100,1)}% × $${fmt(D.sps,2)} = $${sv}</code></div>
+ <div class="f"><b>2. A puzzle's spend and reward</b>spend = shards × spend per shard; reward = shards × $ per shard<br><code>${esc(C.puzzles[0].name)}: ${fmt(p.S)} shards = ${usd0(p.spend)} of spend and ${usd(p.reward)} reward. Piece 1: ${fmt(x.g)} shards = ${usd(x.spend)} and ${usd(x.v)}</code></div>
+ <div class="f"><b>3. Player loss</b>loss = spend × house edge; net loss = loss − reward<br><code>${usd(p.spend)} × ${fmt(D.edge*100,1)}% = ${usd(p.loss)}, minus ${usd(p.reward)} = ${usd(p.net)}</code></div>
+ <div class="f"><b>4. Simulated players</b>Each player gets a band, a typical daily spend and plays on some days. On a play day they may collect each gift, clear missions in order as their spend reaches the running target, and may buy. On Chase and MiniGame days their spend clears ladder steps. Shards fill pieces in order, puzzle by puzzle, and spend is recorded when each puzzle completes.</div>
+ <div class="f"><b>5. Results</b>Spend to finish = pack spend up to the moment the puzzle completes, among players who finish. Reward given back = rewards paid ÷ (all pack spend × house edge). Players who stop partway lose money and win nothing, so the overall figure sits below the ${fmt(num(C.rewardPct))}% target.</div>`:'')+
+ `</div></details>
+ <details><summary>Save or load a config</summary><div class="in"><p class="note">Copy this text to keep a config, or paste one and press Load.</p>
+  <textarea id="json" rows="10" aria-label="Config as text"></textarea>
+  <div class="row"><button class="btn" data-act="load">Load</button><span class="note" id="cfgNote" style="margin:0"></span></div></div></details>`;
+ $('#json').value=JSON.stringify(C,null,1);
+}
+
+/* ---------- Results ---------- */
+function rRes(){
+ $('#tab-res').innerHTML=`<div class="card"><h3>Each puzzle</h3><div class="scroll"><table id="tFun"></table></div>
+  <p class="note">Design spend is what the inputs imply. Finish rate is the share of all simulated players. 1 BT = $1.</p></div>
+ <div class="cols"><div class="card"><h3>By spend band <small>share of each band that finishes</small></h3><div class="scroll"><table id="tBand"></table></div></div>
+ <div class="card"><h3>Where players' shards come from</h3><div class="mix" id="mix"></div><p class="note" id="mixNote"></p></div></div>`;
+}
+function fillRes(){
+ const L=D.P.length,N=R.N,fin=R.done.map(x=>x/N),avg=R.turn/N,lossPP=(R.turn*D.edge-R.prizes)/N,give=R.turn?R.prizes/(R.turn*D.edge):NaN;
+ const dl=(v,b,f,pp=true)=>{if(b==null||!isFinite(b)||!isFinite(v))return '';const d=v-b;if(Math.abs(d)<1e-9)return 'same as baseline';return `<span class="${d>0?'up':'dn'}">${d>0?'+':'−'}${pp?(Math.abs(d)*100).toFixed(1)+' pts':f(Math.abs(d))}</span> vs baseline`};
+ const kp=[[pct(fin[0]),'finish puzzle 1',dl(fin[0],B?.fin?.[0])],[pct(fin[L-1],2),`finish all ${L}`,dl(fin[L-1],B?.fin?.[L-1])],[usd0(avg),'avg spend per player',dl(avg,B?.avg,usd0,false)],[usd(lossPP),'avg net loss per player',dl(lossPP,B?.loss,usd,false)],[pct(give,1),`given back, target ${fmt(num(C.rewardPct))}%`,dl(give,B?.give)]];
+ $('#kpis').innerHTML=kp.map(k=>`<div class="k"><b>${k[0]}</b><span>${k[1]}</span><em>${k[2]}</em></div>`).join('')+
+  `<div class="acts">${B?bt('unpin','Clear baseline'):bt('pin','Pin as baseline','btn s p')}${bt('reset','Reset to sheet')}</div>`;
+ D.P.forEach((p,i)=>{const f=$(`[data-r="pzr${i}.fin"]`),m=$(`[data-r="pzr${i}.med"]`);if(f)f.textContent=pct(fin[i],i===L-1?2:1);if(m)m.textContent=R.cost[i].length?usd0(med(R.cost[i])):'nobody'});
+ const t=$('#tFun');if(t)t.innerHTML=`<thead><tr><th>Puzzle</th><th>Design spend</th><th>Finish rate</th><th>Avg spend to finish</th><th>Median spend to finish</th><th>Avg loss to finish</th><th>Net loss after rewards</th><th>Given back to finishers</th></tr></thead><tbody>`+
+ D.P.map((p,i)=>{const a=mean(R.cost[i]),d=dl(fin[i],B?.fin?.[i]);return `<tr><td>${esc(C.puzzles[i].name)}</td><td>${usd0(p.cumSpend)}</td><td class="h">${pct(fin[i],i===L-1?2:1)}${d?`<span class="d">${d}</span>`:''}</td><td>${usd0(a)}</td><td>${usd0(med(R.cost[i]))}</td><td>${usd(a*D.edge)}</td><td>${usd(a*D.edge-p.cumReward)}</td><td>${pct(a>0&&D.edge>0?p.cumReward/(a*D.edge):NaN,1)}</td></tr>`}).join('')+'</tbody>';
+ const b=$('#tBand');if(b)b.innerHTML=`<thead><tr><th>Band</th><th>Players</th><th>Avg spend</th><th>Avg net loss</th>${D.P.map((p,i)=>`<th>P${i+1}</th>`).join('')}</tr></thead><tbody>`+
+ R.seg.map((s,j)=>{let pr=0;s.done.forEach((x,i)=>pr+=x*D.P[i].reward);return `<tr><td>${esc(C.bands[j].name)}</td><td>${pct(s.n/N,0)}</td><td>${usd0(s.n?s.spend/s.n:NaN)}</td><td>${usd(s.n?(s.spend*D.edge-pr)/s.n:NaN)}</td>`+s.done.map(x=>{const v=s.n?x/s.n:NaN;return `<td class="h" style="background:color-mix(in srgb,var(--ver) ${isFinite(v)?Math.round(v*55):0}%,transparent)">${isFinite(v)?pct(v,0):'n/a'}</td>`}).join('')+'</tr>'}).join('')+'</tbody>';
+ const tot=sum(Object.values(R.src))||1;
+ const m=$('#mix');if(m)m.innerHTML=srcList().map(([k,n])=>`<div><span>${esc(n)}</span><span class="mb"><i style="width:${(R.src[k]/tot*100).toFixed(1)}%"></i></span><span>${pct(R.src[k]/tot,0)}</span></div>`).join('');
+ const mn=$('#mixNote');if(mn)mn.textContent=`${fmt(R.shards/N,0)} shards per player on average. ${pct(R.chaseFull/N,1)} cleared a full Chase. ${pct(R.near/N,1)} ended one piece short of their next puzzle. Prizes cost ${pct(R.turn?R.prizes/R.turn:NaN,2)} of pack spend.`;
+}
+
+/* ---------- outputs: only calculated cells change while typing ---------- */
+function outputs(){
+ const O={sv:'$'+(+D.sv.toPrecision(4))};
+ D.P.forEach((p,i)=>{O[`pz${i}.sum`]=`${p.pieces.length} pieces · ${fmt(p.S)} shards · ${usd(p.reward)}`;
+  p.pieces.forEach((x,k)=>{O[`pz${i}.${k}.cum`]=fmt(x.cum);O[`pz${i}.${k}.v`]=usd(x.v);O[`pz${i}.${k}.sp`]=usd0(x.spend)});
+  O[`pz${i}.g`]=fmt(p.S);O[`pz${i}.v`]=usd(p.reward);O[`pz${i}.sp`]=usd0(p.spend);O[`pz${i}.ls`]=usd(p.loss);O[`pz${i}.nt`]=usd(p.net);O[`pz${i}.csp`]=usd0(p.cumSpend);O[`pz${i}.cv`]=usd(p.cumReward);O[`pz${i}.pd`]=usd0(p.perDay)});
+ D.crm.forEach((c,i)=>O[`crm${i}.v`]=usd(c.s*D.sv));O['buy.v']=usd(D.buyS*D.sv);
+ D.mis.forEach((s,k)=>O[`mis${k}.v`]=usd(s*D.sv));O['mis.s']=fmt(D.misSum);O['mis.v']=usd(D.misSum*D.sv);
+ D.bandCum.forEach((c,bi)=>O[`mis.c${bi}`]=usd0(c.at(-1)||0));
+ for(const [key,L] of [['chase',D.chaseLad],['mini',D.miniLad]]){L.forEach((s,k)=>{O[`${key}.${k}.ce`]=usd0(s.ce);O[`${key}.${k}.cs`]=fmt(s.cs)});O[`${key}.te`]=usd0(L.at(-1)?.ce||0);O[`${key}.ts`]=fmt(L.at(-1)?.cs||0)}
+ return O;
+}
+let timer=0;
+function update(){
+ D=design(C);const O=outputs();
+ $$('[data-o]').forEach(el=>{const v=O[el.dataset.o];if(v!=null&&el.textContent!==v)el.textContent=v});
+ fillEco();fillSup();if(!$('#tab-more').hidden)rMore();
+ clearTimeout(timer);timer=setTimeout(()=>{R=simulate(C,D);fillRes()},150);
+}
+function renderAll(){D=design(C);rRes();rEco();rPz();rSrc();rPl();if(!$('#tab-more').hidden)rMore();update()}
+
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{const el=e.target.closest?.('[data-k]');if(!el)return;
+ const t=el.dataset.type;let v;
+ if(t==='check')v=el.checked;else if(t==='text')v=el.value;else{if(el.value===''||!isFinite(parseFloat(el.value)))return;v=num(el.value)}
+ setP(el.dataset.k,v);save();update()});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');if(!b)return;const [a,x,y]=b.dataset.act.split('.');
+ const tidy=()=>{save();renderAll()};
+ if(a==='addPz'){const last=C.puzzles.at(-1);C.puzzles.push({name:'Puzzle '+(C.puzzles.length+1),shards:last?[...last.shards]:[10,10,10]});tidy()}
+ else if(a==='delPz'){if(C.puzzles.length>1){C.puzzles.pop();tidy()}}
+ else if(a==='addPiece'){const s=C.puzzles[+x].shards;s.push(s.at(-1)??10);tidy()}
+ else if(a==='delPiece'){const s=C.puzzles[+x].shards;if(s.length>1){s.splice(+y,1);tidy()}}
+ else if(a==='addMis'){const l=C.missions.at(-1);C.missions.push(l?{s:l.s,t:[...l.t]}:{s:1,t:C.bands.map(()=>10)});tidy()}
+ else if(a==='delMis'){C.missions.splice(+x,1);tidy()}
+ else if(a==='addStep'){const st=C[x].steps,l=st.at(-1)||{e:10,s:10};st.push(x==='chase'?{t:l.t||'Spend X Box Tokens',e:l.e,s:l.s}:{e:l.e,s:l.s});tidy()}
+ else if(a==='delStep'){const st=C[x].steps;if(st.length>1){st.splice(+y,1);tidy()}}
+ else if(a==='sizePz'){let prev=0;const sh=num(C.share)/100;
+  C.puzzles.forEach((p,i)=>{const b=C.bands[i]||C.bands.at(-1),cum=num(b.roof)*D.days*sh,spendT=Math.max(0,cum-prev);prev=cum;
+   const target=D.sps>0?Math.round(spendT/D.sps):0,w=p.shards.map(num),ws=sum(w)||1;
+   const raw=w.map(v=>v/ws*target),fl=raw.map(Math.floor);let left=target-sum(fl);
+   raw.map((v,k)=>[v-fl[k],k]).sort((a,b)=>b[0]-a[0]).forEach(([,k])=>{if(left>0){fl[k]++;left--}});p.shards=fl});
+  tidy();$('#sizeNote').textContent='Shards resized.'}
+ else if(a==='go-pz')$('#tb-pz').click();
+ else if(a==='slide'){const sl=$('#pzSlider'),c=sl?.querySelector('.card');if(sl&&c)sl.scrollBy({left:(+x)*(c.offsetWidth+14),behavior:'smooth'})}
+ else if(a==='goPz'){const sl=$('#pzSlider'),c=$('#pzc'+x);if(sl&&c)sl.scrollTo({left:c.offsetLeft-sl.offsetLeft,behavior:'smooth'})}
+ else if(a==='pin'){if(!R)return;B={fin:R.done.map(v=>v/R.N),avg:R.turn/R.N,loss:(R.turn*D.edge-R.prizes)/R.N,give:R.turn?R.prizes/(R.turn*D.edge):NaN};try{localStorage.setItem(BKEY,JSON.stringify(B))}catch(e){}fillRes()}
+ else if(a==='unpin'){B=null;try{localStorage.removeItem(BKEY)}catch(e){}fillRes()}
+ else if(a==='reset'){C=DEF();tidy()}
+ else if(a==='load'){try{const v=JSON.parse($('#json').value);if(!valid(v))throw 0;C=Object.assign(DEF(),v,{v:8});tidy();$('#cfgNote').textContent='Loaded.'}catch(err){$('#cfgNote').textContent='That text is not a config from this page.'}}
+});
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{$$('.tabs button').forEach(x=>{x.setAttribute('aria-selected',x===b);$('#'+x.getAttribute('aria-controls')).hidden=x!==b});if(b.id==='tb-more')rMore()}));
+C=load();renderAll();
+</script>
+</body>
+</html>

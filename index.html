@@ -64,7 +64,19 @@ td.h{font-weight:600}
 .sbar{display:flex;height:30px;border-radius:7px;overflow:hidden;background:var(--pan2)}.sbar i{display:flex;align-items:center;justify-content:center;min-width:2px;overflow:hidden;border-right:1px solid var(--bg)}.sbar i:last-child{border-right:0}
 .sbar b{font:600 11.5px "Instrument Sans",sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35);padding:0 4px}.sbar em{font-size:12.5px;color:var(--mut);padding:6px}
 .mixsel{gap:6px;flex-wrap:wrap;align-items:center}.mixsel .btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.mixsum{font-size:15px;margin:10px 0}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle}
+.mixsum{font-size:15px;margin:10px 0}
+details.card.fold{border:1px solid var(--ln);border-radius:10px;padding:0;margin:0 0 16px}
+details.fold>summary{display:block;min-height:0;padding:12px 14px;font:inherit;border-radius:10px}
+details.fold>summary::before{content:none}
+details.fold>summary:hover{background:var(--pan)}
+details.fold .ft{display:flex;align-items:baseline;gap:8px;font:800 19px "Sofia Sans Condensed",sans-serif}
+details.fold .ft::before{content:"+";flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--pan2);font:600 15px "Instrument Sans",sans-serif;align-self:center}
+details.fold[open] .ft::before{content:"−"}
+details.fold .ft small{font:400 13px "Instrument Sans",sans-serif;color:var(--mut)}
+details.fold>summary .srcsum{margin:8px 0 0}
+details.fold>.fb{padding:0 14px 14px}
+details.fold[open] .srcsum[data-src=mixall]{display:none}
+.foldbar{margin:0 0 12px}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle}
 #tMix td.how{text-align:left;color:var(--mut);font-size:12.5px}#tMix tr.hl td{background:color-mix(in srgb,var(--ver) 9%,transparent)}
 .srcsum{font-size:13px;margin:0 0 10px;padding:8px 10px;border-radius:7px;background:var(--pan)}.srcsum:empty{display:none}.srcsum b{color:var(--ink)}.flag:empty{display:none}
 .przrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 0}.przrow label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}.przrow .note{margin:0}
@@ -330,30 +342,35 @@ function ladder(key,typed){
  `<tr class="tot"><td>Total</td>${typed?'<td></td>':''}${oc(`${key}.te`,'')}${oc(`${key}.ts`,'')}<td></td><td></td><td></td></tr></tbody></table></div>
  <div class="row">${bt(`addStep.${key}`,'+ Add a step')}</div>`;
 }
+const FOLDKEY='baba-rips-fold';let FOLD={};try{FOLD=JSON.parse(localStorage.getItem(FOLDKEY))||{}}catch(e){}
+const fold=(id,title,sub,sums,body)=>`<details class="card fold" data-fold="${id}"${FOLD[id]===false?'':' open'}><summary><span class="ft">${title}${sub?` <small>${sub}</small>`:''}</span>${sums.map(k=>`<p class="srcsum" data-src="${k}"></p>`).join('')}</summary><div class="fb">${body}</div></details>`;
 function rSrc(){
- $('#tab-src').innerHTML=`<div class="card mixcard"><h3>Shard mix <small>what share of the event's shards each source gives</small></h3>
+ $('#tab-src').innerHTML=`<div class="row foldbar">${bt('foldAll.0','Collapse all','btn s')}${bt('foldAll.1','Expand all','btn s')}<span class="note" style="margin:0">Click a card's title to open or close it. Closed cards still show their share of shards.</span></div>`+
+ fold('mix','Shard mix','what share of the event\'s shards each source gives',['mixall'],`
   <div class="mixbars"><div class="mbrow"><span class="ml">Offered</span><div class="sbar" id="barOff" role="img"></div></div>
   <div class="mbrow"><span class="ml">Earned</span><div class="sbar" id="barEarn" role="img"></div></div></div>
   <div class="row mixsel" id="mixSel"></div>
   <p class="mixsum" id="mixSum"></p>
   <div class="scroll"><table id="tMix"></table></div>
-  <p class="note">Offered = the most one player can collect over the event if they claim every gift and clear every mission and ladder. Earned = what simulated players actually collect, so it reflects how much they play and spend. Shares update as you edit the sources below.</p></div>
- <div class="cols">
- <div class="card"><h3>Daily gifts and purchases</h3>
+  <p class="note">Offered = the most one player can collect over the event if they claim every gift and clear every mission and ladder. Earned = what simulated players actually collect, so it reflects how much they play and spend. Shares update as you edit the sources below.</p>`)+
+ `<div class="cols">`+
+ fold('gifts','Daily gifts and purchases','',['crmall','buy'],`
   <table><thead><tr><th>Source</th><th>Shards per day</th><th>Players who collect it, %</th><th>$ value</th></tr></thead><tbody>`+
   C.crm.map((c,i)=>`<tr><td>${esc(c.name)}</td>${ic(`crm.${i}.shards`,{label:`${c.name} shards`})}${ic(`crm.${i}.claim`,{a:1,label:`${c.name} collected %`})}${oc(`crm${i}.v`)}</tr>`).join('')+
   `<tr><td>Purchases</td>${ic('buy.shards',{label:'Purchase shards'})}<td class="c" style="font-size:12.5px;color:var(--mut)">by band, Players tab</td>${oc('buy.v')}</tr></tbody></table>
-  <p class="note">Collected % is the chance a player opens that gift on a day they play.</p><p class="srcsum" data-src="crmall"></p><p class="srcsum" data-src="buy"></p></div>
- <div class="card"><h3>Daily missions <small>spend target each day ($) by band</small></h3><p class="srcsum" data-src="missions"></p><div class="scroll"><table><thead><tr><th>Mission</th><th>Shards</th><th>$ value</th>${C.bands.map(b=>`<th>${esc(b.name)}</th>`).join('')}<th></th></tr></thead><tbody>`+
+  <p class="note">Collected % is the chance a player opens that gift on a day they play.</p>`)+
+ fold('missions','Daily missions','spend target each day ($) by band',['missions'],`<div class="scroll"><table><thead><tr><th>Mission</th><th>Shards</th><th>$ value</th>${C.bands.map(b=>`<th>${esc(b.name)}</th>`).join('')}<th></th></tr></thead><tbody>`+
   C.missions.map((m,k)=>`<tr><td>Mission ${k+1}</td>${ic(`missions.${k}.s`,{label:`Mission ${k+1} shards`})}${oc(`mis${k}.v`)}${C.bands.map((b,bi)=>ic(`missions.${k}.t.${bi}`,{label:`Mission ${k+1} target, ${b.name}`})).join('')}<td>${xb(`delMis.${k}`,`Remove mission ${k+1}`)}</td></tr>`).join('')+
   `<tr class="tot"><td>Per day</td>${oc('mis.s','')}${oc('mis.v','')}${C.bands.map((b,bi)=>oc(`mis.c${bi}`,'')).join('')}<td></td></tr></tbody></table></div>
-  <div class="row">${bt('addMis','+ Add a mission')}<span class="note" style="margin:0">Missions clear in order once that day's spend reaches the running total.</span></div></div>
- </div>
- <div class="cols">
- <div class="card"><h3>Chase</h3><p class="srcsum" data-src="chase"></p><div class="fields" style="margin-bottom:10px">${fld('Runs on days','chase.days',{type:'text'})}${fld('Open for (days)','chase.win',{a:1})}</div>${ladder('chase',true)}</div>
- <div class="card"><h3>MiniGame</h3><p class="srcsum" data-src="mini"></p><div class="fields" style="margin-bottom:10px">${fld('Runs on days','mini.days',{type:'text'})}<label>Only after a full Chase<span class="out" style="justify-content:flex-start">${inp('mini.gate',{type:'check',label:'Only after a full Chase'})}</span></label></div>${ladder('mini',false)}</div>
- </div>`;
+  <div class="row">${bt('addMis','+ Add a mission')}<span class="note" style="margin:0">Missions clear in order once that day's spend reaches the running total.</span></div>`)+
+ `</div><div class="cols">`+
+ fold('chase','Chase','',['chase'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','chase.days',{type:'text'})}${fld('Open for (days)','chase.win',{a:1})}</div>${ladder('chase',true)}`)+
+ fold('mini','MiniGame','',['mini'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','mini.days',{type:'text'})}<label>Only after a full Chase<span class="out" style="justify-content:flex-start">${inp('mini.gate',{type:'check',label:'Only after a full Chase'})}</span></label></div>${ladder('mini',false)}`)+
+ `</div>`;
+ fillMix();
 }
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('details.fold'))return;FOLD[d.dataset.fold]=d.open;try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(x){}},true);
+
 function fillSup(){fillMix()}
 function fillMix(){
  const t=$('#tMix');if(!t)return;
@@ -382,7 +399,8 @@ function fillMix(){
  // one summary line on each source card
  const line=(k,name)=>{const o=O.find(x=>x.k===k);if(!o)return '';return `<b>${esc(name||o.n)}: ${pct(offShare(k),0)} of shards offered</b> (${fmt(o.v)} of ${fmt(OT)}). ${esc(o.how)}. ${grp?`${pct(earnShare(k),0)} of what ${gname} earns.`:''}`};
  $$('.srcsum').forEach(el=>{const k=el.dataset.src;let h='';
-  if(k==='crmall'){const ks=O.filter(o=>o.k.startsWith('crm')),v=sum(ks.map(o=>o.v)),e=grp&&ET>0?sum(ks.map(o=>grp.src[o.k]||0))/ET:NaN;h=`<b>Daily gifts: ${pct(OT>0?v/OT:NaN,0)} of shards offered</b> (${fmt(v)} of ${fmt(OT)}). ${grp?`${pct(e,0)} of what ${gname} earns.`:''}`}
+  if(k==='mixall')h=$('#mixSum')?.innerHTML||'';
+  else if(k==='crmall'){const ks=O.filter(o=>o.k.startsWith('crm')),v=sum(ks.map(o=>o.v)),e=grp&&ET>0?sum(ks.map(o=>grp.src[o.k]||0))/ET:NaN;h=`<b>Daily gifts: ${pct(OT>0?v/OT:NaN,0)} of shards offered</b> (${fmt(v)} of ${fmt(OT)}). ${grp?`${pct(e,0)} of what ${gname} earns.`:''}`}
   else h=line(k);
   if(el.innerHTML!==h)el.innerHTML=h});
 }
@@ -482,6 +500,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');i
   tidy();$('#sizeNote').textContent='Shards resized.'}
  else if(a==='go-pz')$('#tb-pz').click();
  else if(a==='mixBand'){mixBand=+x;fillMix()}
+ else if(a==='foldAll'){$$('#tab-src details.fold').forEach(d=>{d.open=x==='1';FOLD[d.dataset.fold]=d.open});try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(e){}}
  else if(a==='roundPz'){const p=D.P[+x];if(p){C.puzzles[+x].prize=Math.round(p.calc);tidy()}}
  else if(a==='roundAll'){D.P.forEach((p,i)=>C.puzzles[i].prize=Math.round(p.calc));tidy()}
  else if(a==='clearPrizes'){C.puzzles.forEach(p=>{p.prize=null});tidy()}

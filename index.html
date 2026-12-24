@@ -395,6 +395,7 @@ function rSrc(){
  `</div>`;
  fillMix();
 }
+document.addEventListener('change',e=>{const k=e.target?.dataset?.k||'';if(/^bands\.\d+\.name$/.test(k)){const id=document.activeElement?.dataset?.k;renderAll();if(id){const el=$(`[data-k="${id}"]`);if(el)el.focus()}}});
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('details.fold'))return;FOLD[d.dataset.fold]=d.open;try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(x){}},true);
 
 function fillSup(){fillMix()}
@@ -411,7 +412,7 @@ function fillMix(){
   el.innerHTML=parts.map(([k,n,v])=>`<i style="width:${(v*100).toFixed(2)}%;background:${colOf(k)}" title="${esc(n)}: ${pct(v,1)}">${v>=.07?`<b>${esc(n.length>12?n.slice(0,11)+'…':n)} ${pct(v,0)}</b>`:''}</i>`).join('')||'<em>No shards</em>';
   el.setAttribute('aria-label',parts.map(([k,n,v])=>`${n} ${pct(v,0)}`).join(', '))};
  bar($('#barOff'),offShare);bar($('#barEarn'),earnShare);
- const sel=$('#mixSel');if(sel){const want=String(nb);if(sel.dataset.n!==want){sel.dataset.n=want;sel.innerHTML=`<span class="note" style="margin:0">Earned by</span>`+[['-1','All players'],...C.bands.map((b,bi)=>[String(bi),b.name])].map(([v,n])=>`<button class="btn s" data-act="mixBand.${v}" aria-pressed="false">${esc(n)}</button>`).join('')}
+ const sel=$('#mixSel');if(sel){const want=C.bands.map(b=>b.name).join('|');if(sel.dataset.n!==want){sel.dataset.n=want;sel.innerHTML=`<span class="note" style="margin:0">Earned by</span>`+[['-1','All players'],...C.bands.map((b,bi)=>[String(bi),b.name])].map(([v,n])=>`<button class="btn s" data-act="mixBand.${v}" aria-pressed="false">${esc(n)}</button>`).join('')}
   sel.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.act==='mixBand.'+mixBand)))}
  const avgSh=k=>grp&&grp.n?(grp.src[k]||0)/grp.n:NaN;
  t.innerHTML=`<thead><tr><th></th><th>Source</th><th>How it's set</th><th>Shards offered</th><th>% of offered</th><th>% of shards to finish all</th><th>% of shards earned</th><th>Avg shards earned</th></tr></thead><tbody>`+
@@ -433,9 +434,10 @@ function fillMix(){
 
 /* ---------- Players tab ---------- */
 function rPl(){
- $('#tab-pl').innerHTML=`<div class="card"><h3>Wager bands <small>amber cells are guesses until Rips data exists</small></h3><div class="scroll"><table><thead><tr><th>Band</th><th>Roof per day ($)</th><th>Share of players %</th><th>Plays, % of days</th><th>Daily wager from ($)</th><th>to ($)</th><th>Buys on a play day %</th></tr></thead><tbody>`+
- C.bands.map((b,i)=>`<tr><td>${esc(b.name)}</td>${ic(`bands.${i}.roof`,{label:'Roof'})}${ic(`bands.${i}.share`,{a:1,label:'Share'})}${ic(`bands.${i}.act`,{a:1,label:'Plays'})}${ic(`bands.${i}.lo`,{a:1,label:'From'})}${ic(`bands.${i}.hi`,{a:1,label:'To'})}${ic(`bands.${i}.buy`,{a:1,label:'Buys'})}</tr>`).join('')+
- `</tbody></table></div></div>
+ $('#tab-pl').innerHTML=`<div class="card"><h3>Wager bands <small>amber cells are guesses until Rips data exists</small></h3><div class="scroll"><table><thead><tr><th>Band</th><th>Roof per day ($)</th><th>Share of players %</th><th>Plays, % of days</th><th>Daily wager from ($)</th><th>to ($)</th><th>Buys on a play day %</th><th></th></tr></thead><tbody>`+
+ C.bands.map((b,i)=>`<tr>${ic(`bands.${i}.name`,{type:'text',cls:'t',label:`Band ${i+1} name`})}${ic(`bands.${i}.roof`,{label:'Roof'})}${ic(`bands.${i}.share`,{a:1,label:'Share'})}${ic(`bands.${i}.act`,{a:1,label:'Plays'})}${ic(`bands.${i}.lo`,{a:1,label:'From'})}${ic(`bands.${i}.hi`,{a:1,label:'To'})}${ic(`bands.${i}.buy`,{a:1,label:'Buys'})}<td>${C.bands.length>1?xb(`delBand.${i}`,`Remove band ${i+1}`):''}</td></tr>`).join('')+
+ `<tr class="tot"><td>Total</td><td></td><td data-o="bands.share"></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>
+ <div class="row">${bt('addBand','+ Add a band')}<span class="note" style="margin:0">Type over any cell, the band name too. Shares are scaled to 100% if they add up to more or less. Puzzle N is sized for band N, and each band has its own daily mission targets on the Sources tab.</span></div></div>
  <div class="card"><h3>Simulation</h3><div class="fields">${fld('Day-to-day wager swing','noise',{a:1})}${fld('Players simulated','n')}${fld('Random seed','seed')}</div>
  <p class="note">Swing 0 means every play day is the typical wager. Same seed, same players.</p></div>`;
 }
@@ -494,6 +496,7 @@ function outputs(){
   O[`pz${i}.g`]=fmt(p.S);O[`pz${i}.v`]=p.manual?usd0n(p.reward):usd(p.reward);O[`pz${i}.sp`]=usd0(p.spend);O[`pz${i}.ls`]=usd(p.loss);O[`pz${i}.nt`]=usd(p.net);O[`pz${i}.bk`]=usd(p.baba);O[`pz${i}.cbuy`]=usd0(p.cumBuy);O[`pz${i}.csp`]=usd0(p.cumSpend);O[`pz${i}.cv`]=usd(p.cumReward);O[`pz${i}.pd`]=usd0(p.perDay)});
  D.P.forEach((p,i)=>{O[`pz${i}.name`]=C.puzzles[i].name;O[`pz${i}.np`]=fmt(p.pieces.length)});
  {const L=sum(D.P.map(p=>p.loss)),CV=sum(D.P.map(p=>p.calc));O['t.np']=fmt(sum(D.P.map(p=>p.pieces.length)));O['t.g']=fmt(D.T);O['t.calc']=usd(CV);O['t.v']=usd(D.V)+' paid';O['t.gb']=pct(D.onWager?(D.P.at(-1)?.cumSpend>0?D.V/D.P.at(-1).cumSpend:NaN):(L>0?D.V/L:NaN),1);O['t.sp']=usd0(D.P.at(-1)?.cumSpend);O['t.ls']=usd(L);O['t.nt']=usd(sum(D.P.map(p=>p.net)));O['t.bk']=usd(sum(D.P.map(p=>p.baba)))}
+ {const t=sum(C.bands.map(b=>Math.max(0,num(b.share))));O['bands.share']=fmt(t,1)+'%'+(Math.abs(t-100)>0.05?' (scaled to 100%)':'')}
  D.crm.forEach((c,i)=>O[`crm${i}.v`]=usd(c.s*D.sv));O['buy.v']=usd(D.buyS*D.sv);
  D.mis.forEach((s,k)=>O[`mis${k}.v`]=usd(s*D.sv));O['mis.s']=fmt(D.misSum);O['mis.v']=usd(D.misSum*D.sv);
  D.bandCum.forEach((c,bi)=>O[`mis.c${bi}`]=usd0(c.at(-1)||0));
@@ -520,6 +523,8 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');i
  else if(a==='delPz'){if(C.puzzles.length>1){C.puzzles.pop();tidy()}}
  else if(a==='addPiece'){const s=C.puzzles[+x].shards;s.push(s.at(-1)??10);tidy()}
  else if(a==='delPiece'){const s=C.puzzles[+x].shards;if(s.length>1){s.splice(+y,1);tidy()}}
+ else if(a==='addBand'){const l=C.bands.at(-1)||{name:'Band',roof:100,share:5,act:70,lo:1,hi:100,buy:10};C.bands.push({...l,name:'New band',share:0});C.missions.forEach(m=>m.t.push(m.t.length?m.t.at(-1):10));tidy()}
+ else if(a==='delBand'){const k=+x;if(C.bands.length>1){C.bands.splice(k,1);C.missions.forEach(m=>m.t.splice(k,1));if(mixBand>=C.bands.length)mixBand=-1;tidy()}}
  else if(a==='addMis'){const l=C.missions.at(-1);C.missions.push(l?{s:l.s,t:[...l.t]}:{s:1,t:C.bands.map(()=>10)});tidy()}
  else if(a==='delMis'){C.missions.splice(+x,1);tidy()}
  else if(a==='addStep'){const st=C[x].steps,l=st.at(-1)||{e:10,s:10};st.push(x==='chase'?{t:l.t||'Spend X Box Tokens',e:l.e,s:l.s}:{e:l.e,s:l.s});tidy()}

@@ -17,7 +17,7 @@ h1{font-size:clamp(28px,4vw,40px)}h3{font-size:20px;margin:0 0 8px}
 header{background:var(--ver);color:#fff;padding:18px 0 14px}
 header p{margin:4px 0 0;font-size:15px;max-width:80ch}
 .bar0{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);box-shadow:0 2px 10px rgba(0,0,0,.06)}
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:14px;align-items:end;padding:10px 0}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:14px;align-items:end;padding:10px 0}
 @media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .acts{grid-column:1/-1}}
 .k b{display:block;font:800 clamp(22px,2.6vw,30px)/1 "Sofia Sans Condensed",sans-serif;color:var(--ver)}
 .k span{display:block;font-size:12.5px;color:var(--mut)}
@@ -65,6 +65,11 @@ td.h{font-weight:600}
 .sbar b{font:600 11.5px "Instrument Sans",sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35);padding:0 4px}.sbar em{font-size:12.5px;color:var(--mut);padding:6px}
 .mixsel{gap:6px;flex-wrap:wrap;align-items:center}.mixsel .btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .mixsum{font-size:15px;margin:10px 0}
+h4.sub{margin:14px 0 6px;font:700 14px "Instrument Sans",sans-serif}
+.ret{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--pan)}.ret .rg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.ret .rg b{display:block;font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;color:var(--ver)}.ret .rg span{font-size:12px;color:var(--mut)}
+@media(max-width:700px){.ret .rg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.warn{margin:8px 0 0;padding:8px 10px;border-radius:7px;background:color-mix(in srgb,var(--ver) 14%,transparent);color:var(--ink);font-weight:600;font-size:13.5px}
+.fields select{font:15px "Instrument Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:7px;padding:5px 8px;min-height:36px;width:100%;margin-top:3px}
 details.card.fold{border:1px solid var(--ln);border-radius:10px;padding:0;margin:0 0 16px}
 details.fold>summary{display:block;min-height:0;padding:12px 14px;font:inherit;border-radius:10px}
 details.fold>summary::before{content:none}
@@ -156,12 +161,12 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
 const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'n/a';
 const pct=(x,d=1)=>isFinite(x)?(x*100).toFixed(d)+'%':'n/a';
-const usd=x=>isFinite(x)?'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'n/a';
+const usd=x=>isFinite(x)?(x<-0.004?'−$':'$')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'n/a';
 const usd0n=x=>isFinite(x)?(Number.isInteger(+x.toFixed(2))?usd0(x):usd(x)):'n/a';
-const usd0=x=>isFinite(x)?'$'+x.toLocaleString('en-US',{maximumFractionDigits:0}):'n/a';
+const usd0=x=>isFinite(x)?(x<-0.5?'−$':'$')+Math.abs(x).toLocaleString('en-US',{maximumFractionDigits:0}):'n/a';
 const list=s=>String(s??'').split(/[,\s]+/).filter(x=>x.trim()!=='').map(num);
 const sum=a=>a.reduce((s,x)=>s+x,0);
-function DEF(){return{v:8,rtp:90,rewardPct:10,spendPerShard:1,days:7,share:60,
+function DEF(){return{v:8,rtp:90,rewardPct:10,rewardBase:'wager',buyback:90,shipShare:10,shipCost:10,shipValue:50,shipPays:'player',spendPerShard:1,days:7,share:60,
  puzzles:[
   {name:'Puzzle 1',shards:[14,16,14,20,34,38]},
   {name:'Puzzle 2',shards:[6,9,15,18,21,24,27,30,33,36,39,42]},
@@ -186,14 +191,17 @@ function DEF(){return{v:8,rtp:90,rewardPct:10,spendPerShard:1,days:7,share:60,
 /* ---------- design: everything calculated from the inputs ---------- */
 const prizeOf=p=>{const v=p.prize;return v===''||v==null||!isFinite(parseFloat(v))?null:Math.max(0,num(v))};
 function design(C){
- const edge=1-num(C.rtp)/100,rp=num(C.rewardPct)/100,sps=Math.max(0,num(C.spendPerShard)),k=edge*rp,sv=k*sps,days=Math.max(1,Math.round(num(C.days)));
+ const rtp=Math.max(0,num(C.rtp))/100,bb=Math.min(1,Math.max(0,num(C.buyback??100)/100)),sh=Math.min(1,Math.max(0,num(C.shipShare??0)/100)),
+  sc=num(C.shipValue)>0?Math.max(0,num(C.shipCost))/num(C.shipValue):0,payP=C.shipPays!=='baba',onWager=C.rewardBase!=='loss';
+ const retP=rtp*((1-sh)*bb+sh*(1-(payP?sc:0))),edge=1-retP,cost=rtp*((1-sh)*bb+sh*(1+(payP?0:sc))),margin=1-cost,recycle=Math.max(0,1-rtp*(1-sh)*bb);
+ const rp=num(C.rewardPct)/100,sps=Math.max(0,num(C.spendPerShard)),k=onWager?rp:edge*rp,sv=k*sps,days=Math.max(1,Math.round(num(C.days)));
  let cs=0,cv=0,cg=0;
  const P=C.puzzles.map(p=>{
   let cum=0,csp=0;
   const pieces=p.shards.map(x=>{const g=Math.max(0,Math.round(num(x)));cum+=g;csp+=g*sps;return{g,v:g*sv,spend:g*sps,cum,csp}});
   const S=cum,calc=S*sv,spend=S*sps,pz=prizeOf(p),manual=pz!=null,reward=manual?pz:calc;cs+=spend;cv+=reward;cg+=S;
   if(manual&&calc>0)pieces.forEach(x=>x.v*=reward/calc);
-  return{pieces,S,calc,manual,reward,spend,loss:spend*edge,net:spend*edge-reward,give:spend*edge>0?reward/(spend*edge):NaN,cumSpend:cs,cumReward:cv,cumS:cg,perDay:cs/days};
+  return{pieces,S,calc,manual,reward,spend,loss:spend*edge,net:spend*edge-reward,give:onWager?(spend>0?reward/spend:NaN):(spend*edge>0?reward/(spend*edge):NaN),baba:spend*margin-reward,buy:spend*recycle,cumSpend:cs,cumBuy:cs*recycle,cumReward:cv,cumS:cg,perDay:cs/days};
  });
  const crm=C.crm.map(c=>({name:c.name,s:Math.max(0,Math.round(num(c.shards))),claim:Math.min(100,Math.max(0,num(c.claim)))}));
  const buyS=Math.max(0,Math.round(num(C.buy.shards)));
@@ -210,7 +218,7 @@ function design(C){
   {k:'mini',n:'MiniGame',v:(miniLad.at(-1)?.cs||0)*nm,how:`${fmt(miniLad.length)} steps, ${fmt(miniLad.at(-1)?.cs||0)} per run × ${nm} run${nm===1?'':'s'}`},
   {k:'buy',n:'Purchases',v:buyS*days,how:`${fmt(buyS)} a day × ${days} days`}];
  const offerT=sum(offer.map(o=>o.v));
- return{P,T:cg,V:cv,days,crm,buyS,mis,misSum,bandCum,chaseLad,miniLad,chaseOn,miniOn,edge,rp,k,sv,sps,offer,offerT,nc,nm};
+ return{P,T:cg,V:cv,days,crm,buyS,mis,misSum,bandCum,chaseLad,miniLad,chaseOn,miniOn,edge,rp,k,sv,sps,offer,offerT,nc,nm,rtp,bb,sh,sc,payP,onWager,retP,margin,recycle};
 }
 const SRC_COL={missions:'#2a9d8f',chase:'#e8400f',mini:'#e9a23b',buy:'#7b5ea7'},CRM_COL=['#4f7cac','#7397bf','#97b2d1','#b9cbe0','#5e6f82','#8291a3'];
 const colOf=k=>SRC_COL[k]||CRM_COL[(+k.slice(3)||0)%CRM_COL.length];
@@ -293,28 +301,45 @@ function bandOf(daily){const i=C.bands.findIndex((b,k)=>k===C.bands.length-1||da
 function rEco(){
  $('#tab-eco').innerHTML=`<div class="card"><h3>Core inputs</h3>
   <div class="fields">
-   ${fld('RTP %','rtp')}
+   ${fld('RTP % (item value ÷ box price)','rtp')}
    ${fld('Reward % given back','rewardPct')}
-   ${fld('Spend per shard ($)','spendPerShard')}
+   <label>Reward % is a share of<select data-k="rewardBase" data-type="text" aria-label="Reward % is a share of"><option value="wager"${C.rewardBase!=='loss'?' selected':''}>Wager</option><option value="loss"${C.rewardBase==='loss'?' selected':''}>Player loss</option></select></label>
+   ${fld('Wager per shard ($)','spendPerShard')}
    ${out('$ value per shard','sv')}
    ${fld('Event days','days',{a:1})}
   </div>
-  <p class="note">$ per shard = reward % × house edge × spend per shard. House edge = 100% − RTP.</p></div>
+  <h4 class="sub">Items players win</h4>
+  <div class="fields">
+   ${fld('Buyback, % of item value','buyback',{a:1})}
+   ${fld('Share of won value shipped, %','shipShare',{a:1})}
+   ${fld('Shipping cost per shipment ($)','shipCost',{a:1})}
+   ${fld('Average value per shipment ($)','shipValue',{a:1})}
+   <label>Shipping paid by<select data-k="shipPays" data-type="text" aria-label="Shipping paid by"><option value="player"${C.shipPays!=='baba'?' selected':''}>Player</option><option value="baba"${C.shipPays==='baba'?' selected':''}>Baba</option></select></label>
+  </div>
+  <div class="ret" id="retBox"></div>
+  <p class="note">Amber cells are guesses. Other pack sites buy back at 84% to 100% of value and charge about $6 to $20 to ship a card. Real player return = RTP × (sold back share × buyback + shipped share × (1 − shipping ÷ shipment value)).</p></div>
  <div class="card"><h3>Puzzles, calculated ${bt('go-pz','Edit pieces')}</h3><div class="scroll"><table id="tEco"></table></div></div>
- <details><summary>Size the puzzles from Amihai's spend roofs</summary><div class="in">
-  <div class="fields">${fld('Share of the band roof a finisher spends, %','share',{a:1})}</div>
+ <details><summary>Size the puzzles from Amihai's wager roofs</summary><div class="in">
+  <div class="fields">${fld('Share of the band roof a finisher wagers, %','share',{a:1})}</div>
   <div class="row">${bt('sizePz','Resize shards to the roofs','btn')}<span class="note" id="sizeNote" style="margin:0"></span></div>
-  <p class="note">Puzzle N is sized for spend band N: cumulative spend = roof per day × event days × share. Each piece keeps its share of the puzzle. This overwrites the shards, so pin a baseline first.</p>
+  <p class="note">Puzzle N is sized for wager band N: cumulative wager = roof per day × event days × share. Each piece keeps its share of the puzzle. This overwrites the shards, so pin a baseline first.</p>
  </div></details>`;
 }
+function fillRet(){const b=$('#retBox');if(!b)return;
+ const rw=D.onWager?D.rp:D.rp*D.edge,fin=D.edge-rw,bk=D.margin-rw,ex=100;
+ const warn=bk<=0?`<p class="warn">Baba loses ${usd(-bk*ex)} on every $100 a finisher wagers. Lower the reward % or raise the real house edge.</p>`:(fin<0?`<p class="warn">Finishers come out ${usd(-fin*ex)} ahead per $100 wagered.</p>`:'');
+ const h=`<div class="rg"><div><b>${pct(D.retP,1)}</b><span>real player return</span></div><div><b>${pct(D.edge,1)}</b><span>player loss per $ wagered</span></div><div><b>${pct(D.margin,1)}</b><span>Baba keeps before prizes</span></div><div><b>${pct(D.recycle,1)}</b><span>of the wager must be bought</span></div></div>
+ <p class="note" style="margin:6px 0 0">Example: a finisher who wagers $100 loses ${usd(D.edge*ex)}, wins ${usd(rw*ex)} back in prizes and ends ${Math.abs(fin*ex)<0.005?'even':fin>0?usd(fin*ex)+' down':usd(-fin*ex)+' ahead'}. Baba keeps ${usd(D.margin*ex)} before prizes and ${usd(bk*ex)} after. To wager $100 they buy about ${usd(D.recycle*ex)} of BT and reopen what they sell back.</p>${warn}`;
+ if(b.innerHTML!==h)b.innerHTML=h}
 function fillEco(){
+ fillRet();
  const t=$('#tEco');if(!t)return;
  if(t.dataset.n==String(D.P.length)){const O=outputs();t.querySelectorAll('[data-o]').forEach(el=>{const v=O[el.dataset.o];if(v!=null&&el.textContent!==v)el.textContent=v});return}
  t.dataset.n=D.P.length;
  const c=k=>`<td data-o="${k}"></td>`;
- t.innerHTML=`<thead><tr><th>Puzzle</th><th>Pieces</th><th>Shards</th><th>Calculated reward</th><th>Prize ($)</th><th>Gives back</th><th>Spend to earn it</th><th>Player loss</th><th>Net loss</th><th>Cumulative spend</th><th>Per day to finish</th></tr></thead><tbody>`+
- D.P.map((p,i)=>`<tr><td data-o="pz${i}.name"></td><td data-o="pz${i}.np"></td>${c('pz'+i+'.g')}${c('pz'+i+'.calc')}<td>${pin(i,C.puzzles[i].name+' prize')}</td>${c('pz'+i+'.gb')}${c('pz'+i+'.sp')}${c('pz'+i+'.ls')}${c('pz'+i+'.nt')}${c('pz'+i+'.csp')}<td><span data-o="pz${i}.pd"></span><span class="flag" data-o="pz${i}.flag"></span></td></tr>`).join('')+
- `<tr class="tot"><td>Total</td>${c('t.np')}${c('t.g')}${c('t.calc')}${c('t.v')}${c('t.gb')}${c('t.sp')}${c('t.ls')}${c('t.nt')}<td></td><td></td></tr></tbody>`;
+ t.innerHTML=`<thead><tr><th>Puzzle</th><th>Pieces</th><th>Shards</th><th>Calculated reward</th><th>Prize ($)</th><th>Gives back</th><th>Wager to earn it</th><th>Player loss</th><th>Net loss</th><th>Baba keeps</th><th>Cumulative wager</th><th>Purchase to finish</th><th>Per day to finish</th></tr></thead><tbody>`+
+ D.P.map((p,i)=>`<tr><td data-o="pz${i}.name"></td><td data-o="pz${i}.np"></td>${c('pz'+i+'.g')}${c('pz'+i+'.calc')}<td>${pin(i,C.puzzles[i].name+' prize')}</td>${c('pz'+i+'.gb')}${c('pz'+i+'.sp')}${c('pz'+i+'.ls')}${c('pz'+i+'.nt')}${c('pz'+i+'.bk')}${c('pz'+i+'.csp')}${c('pz'+i+'.cbuy')}<td><span data-o="pz${i}.pd"></span><span class="flag" data-o="pz${i}.flag"></span></td></tr>`).join('')+
+ `<tr class="tot"><td>Total</td>${c('t.np')}${c('t.g')}${c('t.calc')}${c('t.v')}${c('t.gb')}${c('t.sp')}${c('t.ls')}${c('t.nt')}${c('t.bk')}<td></td><td></td><td></td></tr></tbody>`;
  fillEco();
 }
 
@@ -330,16 +355,16 @@ function rPz(){
   p.shards.map((x,k)=>`<div class="pc"><span class="n">${k+1}</span>${p.shards.length>1?xb(`delPiece.${i}.${k}`,`Remove piece ${k+1}`):''}<span class="pr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5a2 2 0 0 1 4 0V5h4a1 1 0 0 1 1 1v4h-1.5a2 2 0 0 0 0 4H19v4a1 1 0 0 1-1 1h-4v-1.5a2 2 0 0 0-4 0V19H6a1 1 0 0 1-1-1v-4h1.5a2 2 0 0 0 0-4H5V6a1 1 0 0 1 1-1h4z"/></svg>${inp(`puzzles.${i}.shards.${k}`,{label:`${p.name} piece ${k+1} shards`})}</span><small data-o="pz${i}.${k}.v"></small></div>`).join('')+
   `<button class="pc add" data-act="addPiece.${i}" aria-label="Add a piece to ${esc(p.name)}">+ Piece</button></div></div>
   <div class="przrow"><label>Prize ($)${pin(i,p.name+' prize')}</label><span class="note">Calculated <b data-o="pz${i}.calc"></b></span>${bt('roundPz.'+i,'Round')}</div>
-  <dl class="pst"><span class="hd">This puzzle</span>${st('Shards','pz'+i+'.g')}${st('Spend to fill it','pz'+i+'.sp')}${st('Prize paid','pz'+i+'.v')}${st('Player loss','pz'+i+'.ls')}${st('Net loss','pz'+i+'.nt')}${st('Gives back','pz'+i+'.gb')}
-  <span class="hd">From the event start</span>${st('Spend to finish','pz'+i+'.csp')}${st('Rewards so far','pz'+i+'.cv')}${st('Spend per day','pz'+i+'.pd')}
-  <span class="hd">Simulated players</span>${st('Finish rate','pzr'+i+'.fin','data-r')}${st('Median spend','pzr'+i+'.med','data-r')}</dl></div>`).join('')+`</div><p class="note">Type shards straight into each piece. Pieces fill left to right, top to bottom, then the next puzzle starts. Leave Prize blank to pay the calculated reward, or type a round number to pay that instead.</p>`;
+  <dl class="pst"><span class="hd">This puzzle</span>${st('Shards','pz'+i+'.g')}${st('Wager to fill it','pz'+i+'.sp')}${st('Prize paid','pz'+i+'.v')}${st('Player loss','pz'+i+'.ls')}${st('Net loss','pz'+i+'.nt')}${st('Gives back','pz'+i+'.gb')}${st('Baba keeps','pz'+i+'.bk')}
+  <span class="hd">From the event start</span>${st('Wager to finish','pz'+i+'.csp')}${st('Purchase to finish','pz'+i+'.cbuy')}${st('Rewards so far','pz'+i+'.cv')}${st('Wager per day','pz'+i+'.pd')}
+  <span class="hd">Simulated players</span>${st('Finish rate','pzr'+i+'.fin','data-r')}${st('Median wager','pzr'+i+'.med','data-r')}</dl></div>`).join('')+`</div><p class="note">Type shards straight into each piece. Pieces fill left to right, top to bottom, then the next puzzle starts. Leave Prize blank to pay the calculated reward, or type a round number to pay that instead.</p>`;
  const sl=$('#pzSlider');if(sl)sl.scrollLeft=sc;
 }
 
 /* ---------- Sources tab ---------- */
 function ladder(key,typed){
- return `<div class="scroll"><table><thead><tr><th>Step</th>${typed?'<th>Mission type</th>':''}<th>Spend ($)</th><th>Shards</th><th>Cum. spend</th><th>Cum. shards</th><th></th></tr></thead><tbody>`+
- C[key].steps.map((s,k)=>`<tr><td>${k+1}</td>${typed?ic(`${key}.steps.${k}.t`,{type:'text',cls:'t',label:`Step ${k+1} type`}):''}${ic(`${key}.steps.${k}.e`,{label:`Step ${k+1} spend`})}${ic(`${key}.steps.${k}.s`,{label:`Step ${k+1} shards`})}${oc(`${key}.${k}.ce`)}${oc(`${key}.${k}.cs`)}<td>${C[key].steps.length>1?xb(`delStep.${key}.${k}`,`Remove step ${k+1}`):''}</td></tr>`).join('')+
+ return `<div class="scroll"><table><thead><tr><th>Step</th>${typed?'<th>Mission type</th>':''}<th>Wager ($)</th><th>Shards</th><th>Cum. wager</th><th>Cum. shards</th><th></th></tr></thead><tbody>`+
+ C[key].steps.map((s,k)=>`<tr><td>${k+1}</td>${typed?ic(`${key}.steps.${k}.t`,{type:'text',cls:'t',label:`Step ${k+1} type`}):''}${ic(`${key}.steps.${k}.e`,{label:`Step ${k+1} wager`})}${ic(`${key}.steps.${k}.s`,{label:`Step ${k+1} shards`})}${oc(`${key}.${k}.ce`)}${oc(`${key}.${k}.cs`)}<td>${C[key].steps.length>1?xb(`delStep.${key}.${k}`,`Remove step ${k+1}`):''}</td></tr>`).join('')+
  `<tr class="tot"><td>Total</td>${typed?'<td></td>':''}${oc(`${key}.te`,'')}${oc(`${key}.ts`,'')}<td></td><td></td><td></td></tr></tbody></table></div>
  <div class="row">${bt(`addStep.${key}`,'+ Add a step')}</div>`;
 }
@@ -353,17 +378,17 @@ function rSrc(){
   <div class="row mixsel" id="mixSel"></div>
   <p class="mixsum" id="mixSum"></p>
   <div class="scroll"><table id="tMix"></table></div>
-  <p class="note">Offered = the most one player can collect over the event if they claim every gift and clear every mission and ladder. Earned = what simulated players actually collect, so it reflects how much they play and spend. Shares update as you edit the sources below.</p>`)+
+  <p class="note">Offered = the most one player can collect over the event if they claim every gift and clear every mission and ladder. Earned = what simulated players actually collect, so it reflects how much they play and wager. Shares update as you edit the sources below.</p>`)+
  `<div class="cols">`+
  fold('gifts','Daily gifts and purchases','',['crmall','buy'],`
   <table><thead><tr><th>Source</th><th>Shards per day</th><th>Players who collect it, %</th><th>$ value</th></tr></thead><tbody>`+
   C.crm.map((c,i)=>`<tr><td>${esc(c.name)}</td>${ic(`crm.${i}.shards`,{label:`${c.name} shards`})}${ic(`crm.${i}.claim`,{a:1,label:`${c.name} collected %`})}${oc(`crm${i}.v`)}</tr>`).join('')+
   `<tr><td>Purchases</td>${ic('buy.shards',{label:'Purchase shards'})}<td class="c" style="font-size:12.5px;color:var(--mut)">by band, Players tab</td>${oc('buy.v')}</tr></tbody></table>
   <p class="note">Collected % is the chance a player opens that gift on a day they play.</p>`)+
- fold('missions','Daily missions','spend target each day ($) by band',['missions'],`<div class="scroll"><table><thead><tr><th>Mission</th><th>Shards</th><th>$ value</th>${C.bands.map(b=>`<th>${esc(b.name)}</th>`).join('')}<th></th></tr></thead><tbody>`+
+ fold('missions','Daily missions','wager target each day ($) by band',['missions'],`<div class="scroll"><table><thead><tr><th>Mission</th><th>Shards</th><th>$ value</th>${C.bands.map(b=>`<th>${esc(b.name)}</th>`).join('')}<th></th></tr></thead><tbody>`+
   C.missions.map((m,k)=>`<tr><td>Mission ${k+1}</td>${ic(`missions.${k}.s`,{label:`Mission ${k+1} shards`})}${oc(`mis${k}.v`)}${C.bands.map((b,bi)=>ic(`missions.${k}.t.${bi}`,{label:`Mission ${k+1} target, ${b.name}`})).join('')}<td>${xb(`delMis.${k}`,`Remove mission ${k+1}`)}</td></tr>`).join('')+
   `<tr class="tot"><td>Per day</td>${oc('mis.s','')}${oc('mis.v','')}${C.bands.map((b,bi)=>oc(`mis.c${bi}`,'')).join('')}<td></td></tr></tbody></table></div>
-  <div class="row">${bt('addMis','+ Add a mission')}<span class="note" style="margin:0">Missions clear in order once that day's spend reaches the running total.</span></div>`)+
+  <div class="row">${bt('addMis','+ Add a mission')}<span class="note" style="margin:0">Missions clear in order once that day's wager reaches the running total.</span></div>`)+
  `</div><div class="cols">`+
  fold('chase','Chase','',['chase'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','chase.days',{type:'text'})}${fld('Open for (days)','chase.win',{a:1})}</div>${ladder('chase',true)}`)+
  fold('mini','MiniGame','',['mini'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','mini.days',{type:'text'})}<label>Only after a full Chase<span class="out" style="justify-content:flex-start">${inp('mini.gate',{type:'check',label:'Only after a full Chase'})}</span></label></div>${ladder('mini',false)}`)+
@@ -408,22 +433,25 @@ function fillMix(){
 
 /* ---------- Players tab ---------- */
 function rPl(){
- $('#tab-pl').innerHTML=`<div class="card"><h3>Spend bands <small>amber cells are guesses until Rips data exists</small></h3><div class="scroll"><table><thead><tr><th>Band</th><th>Roof per day ($)</th><th>Share of players %</th><th>Plays, % of days</th><th>Daily spend from ($)</th><th>to ($)</th><th>Buys on a play day %</th></tr></thead><tbody>`+
+ $('#tab-pl').innerHTML=`<div class="card"><h3>Wager bands <small>amber cells are guesses until Rips data exists</small></h3><div class="scroll"><table><thead><tr><th>Band</th><th>Roof per day ($)</th><th>Share of players %</th><th>Plays, % of days</th><th>Daily wager from ($)</th><th>to ($)</th><th>Buys on a play day %</th></tr></thead><tbody>`+
  C.bands.map((b,i)=>`<tr><td>${esc(b.name)}</td>${ic(`bands.${i}.roof`,{label:'Roof'})}${ic(`bands.${i}.share`,{a:1,label:'Share'})}${ic(`bands.${i}.act`,{a:1,label:'Plays'})}${ic(`bands.${i}.lo`,{a:1,label:'From'})}${ic(`bands.${i}.hi`,{a:1,label:'To'})}${ic(`bands.${i}.buy`,{a:1,label:'Buys'})}</tr>`).join('')+
  `</tbody></table></div></div>
- <div class="card"><h3>Simulation</h3><div class="fields">${fld('Day-to-day spend swing','noise',{a:1})}${fld('Players simulated','n')}${fld('Random seed','seed')}</div>
- <p class="note">Swing 0 means every play day is the typical spend. Same seed, same players.</p></div>`;
+ <div class="card"><h3>Simulation</h3><div class="fields">${fld('Day-to-day wager swing','noise',{a:1})}${fld('Players simulated','n')}${fld('Random seed','seed')}</div>
+ <p class="note">Swing 0 means every play day is the typical wager. Same seed, same players.</p></div>`;
 }
 
 /* ---------- How it works ---------- */
 function rMore(){
- const p=D.P[0],x=p?.pieces[0]||{g:0,v:0,spend:0},sv=+D.sv.toPrecision(4);
+ const p=D.P[0],x=p?.pieces[0]||{g:0,v:0,spend:0},sv=+D.sv.toPrecision(4),e=D;
  $('#tab-more').innerHTML=`<details open><summary>How the numbers are made</summary><div class="in">`+(p?`
- <div class="f"><b>1. $ per shard</b>reward % × house edge × spend per shard<br><code>${fmt(num(C.rewardPct))}% × ${fmt(D.edge*100,1)}% × $${fmt(D.sps,2)} = $${sv}</code></div>
- <div class="f"><b>2. A puzzle's spend and reward</b>spend = shards × spend per shard; reward = shards × $ per shard. A typed Prize replaces the calculated reward.<br><code>${esc(C.puzzles[0].name)}: ${fmt(p.S)} shards = ${usd0(p.spend)} of spend and ${usd(p.reward)} reward. Piece 1: ${fmt(x.g)} shards = ${usd(x.spend)} and ${usd(x.v)}</code></div>
- <div class="f"><b>3. Player loss</b>loss = spend × house edge; net loss = loss − reward<br><code>${usd(p.spend)} × ${fmt(D.edge*100,1)}% = ${usd(p.loss)}, minus ${usd(p.reward)} = ${usd(p.net)}</code></div>
- <div class="f"><b>4. Simulated players</b>Each player gets a band, a typical daily spend and plays on some days. On a play day they may collect each gift, clear missions in order as their spend reaches the running target, and may buy. On Chase and MiniGame days their spend clears ladder steps. Shards fill pieces in order, puzzle by puzzle, and spend is recorded when each puzzle completes.</div>
- <div class="f"><b>5. Results</b>Spend to finish = pack spend up to the moment the puzzle completes, among players who finish. Reward given back = rewards paid ÷ (all pack spend × house edge). Players who stop partway lose money and win nothing, so the overall figure sits below the ${fmt(num(C.rewardPct))}% target.</div>`:'')+
+ <div class="f"><b>1. Real player return</b>RTP × (sold back share × buyback + shipped share × (1 − shipping ÷ shipment value))<br><code>${fmt(e.rtp*100,1)}% × (${fmt((1-e.sh)*100,0)}% × ${fmt(e.bb*100,0)}% + ${fmt(e.sh*100,0)}% × (1 − ${fmt(e.payP?e.sc*100:0,0)}%)) = ${pct(e.retP,1)}, so a player loses ${pct(e.edge,1)} of what they wager</code></div>
+ <div class="f"><b>2. What Baba keeps</b>1 − RTP × (sold back share × buyback + shipped share × (1 + shipping share Baba pays))<br><code>1 − ${fmt(e.rtp*100,1)}% × (${fmt((1-e.sh)*100,0)}% × ${fmt(e.bb*100,0)}% + ${fmt(e.sh*100,0)}% × (1 + ${fmt(e.payP?0:e.sc*100,0)}%)) = ${pct(e.margin,1)} of wager, before prizes</code></div>
+ <div class="f"><b>3. $ per shard</b>${e.onWager?'reward % × wager per shard':'reward % × player loss per $ × wager per shard'}<br><code>${fmt(num(C.rewardPct))}%${e.onWager?'':` × ${fmt(e.edge*100,1)}%`} × $${fmt(e.sps,2)} = $${sv}</code></div>
+ <div class="f"><b>4. A puzzle's wager and reward</b>wager = shards × wager per shard; reward = shards × $ per shard. A typed Prize replaces the calculated reward.<br><code>${esc(C.puzzles[0].name)}: ${fmt(p.S)} shards = ${usd0(p.spend)} of wager and ${usd(p.reward)} reward. Piece 1: ${fmt(x.g)} shards = ${usd(x.spend)} and ${usd(x.v)}</code></div>
+ <div class="f"><b>5. Player loss and Baba's take</b>loss = wager × player loss per $; net loss = loss − reward; Baba keeps = wager × Baba's share − reward<br><code>${usd(p.spend)} × ${fmt(e.edge*100,1)}% = ${usd(p.loss)}, minus ${usd(p.reward)} = ${usd(p.net)} net loss. Baba keeps ${usd(p.spend)} × ${fmt(e.margin*100,1)}% − ${usd(p.reward)} = ${usd(p.baba)}</code></div>
+ <div class="f"><b>6. Purchase needed</b>purchase = wager × (1 − RTP × sold back share × buyback). It assumes the player reopens everything they sell back.<br><code>${usd0(p.spend)} × (1 − ${fmt(e.rtp*100,1)}% × ${fmt((1-e.sh)*100,0)}% × ${fmt(e.bb*100,0)}%) = ${usd(p.buy)}</code></div>
+ <div class="f"><b>7. Simulated players</b>Each player gets a band, a typical daily wager and plays on some days. On a play day they may collect each gift, clear missions in order as their wager reaches the running target, and may buy. On Chase and MiniGame days their wager clears ladder steps. Shards fill pieces in order, puzzle by puzzle, and wager is recorded when each puzzle completes.</div>
+ <div class="f"><b>8. Results</b>Given back = prizes paid ÷ ${e.onWager?'all wager':'(all wager × player loss per $)'}. Players who stop partway lose money and win nothing, so the overall figure sits below the ${fmt(num(C.rewardPct))}% set for finishers.</div>`:'')+
  `</div></details>
  <details><summary>Save or load a config</summary><div class="in"><p class="note">Copy this text to keep a config, or paste one and press Load.</p>
   <textarea id="json" rows="10" aria-label="Config as text"></textarea>
@@ -434,20 +462,20 @@ function rMore(){
 /* ---------- Results ---------- */
 function rRes(){
  $('#tab-res').innerHTML=`<div class="card"><h3>Each puzzle</h3><div class="scroll"><table id="tFun"></table></div>
-  <p class="note">Design spend is what the inputs imply. Finish rate is the share of all simulated players. 1 BT = $1.</p></div>
- <div class="cols"><div class="card"><h3>By spend band <small>share of each band that finishes</small></h3><div class="scroll"><table id="tBand"></table></div></div>
+  <p class="note">Design wager is what the inputs imply. Purchase is the BT a player buys to reach that wager, reopening what they sell back. Finish rate is the share of all simulated players. 1 BT = $1.</p></div>
+ <div class="cols"><div class="card"><h3>By wager band <small>share of each band that finishes</small></h3><div class="scroll"><table id="tBand"></table></div></div>
  <div class="card"><h3>Where players' shards come from</h3><p class="note" id="mixHead" style="margin:0 0 6px"></p><div class="mix" id="mix"></div><p class="note" id="mixNote"></p></div></div>`;
 }
 function fillRes(){
- const L=D.P.length,N=R.N,fin=R.done.map(x=>x/N),avg=R.turn/N,lossPP=(R.turn*D.edge-R.prizes)/N,give=R.turn?R.prizes/(R.turn*D.edge):NaN;
+ const L=D.P.length,N=R.N,fin=R.done.map(x=>x/N),avg=R.turn/N,lossPP=(R.turn*D.edge-R.prizes)/N,give=R.turn?R.prizes/(R.turn*(D.onWager?1:D.edge)):NaN,keep=R.turn?(R.turn*D.margin-R.prizes)/R.turn:NaN;
  const dl=(v,b,f,pp=true)=>{if(b==null||!isFinite(b)||!isFinite(v))return '';const d=v-b;if(Math.abs(d)<1e-9)return 'same as baseline';return `<span class="${d>0?'up':'dn'}">${d>0?'+':'−'}${pp?(Math.abs(d)*100).toFixed(1)+' pts':f(Math.abs(d))}</span> vs baseline`};
- const kp=[[pct(fin[0]),'finish puzzle 1',dl(fin[0],B?.fin?.[0])],[pct(fin[L-1],2),`finish all ${L}`,dl(fin[L-1],B?.fin?.[L-1])],[usd0(avg),'avg spend per player',dl(avg,B?.avg,usd0,false)],[usd(lossPP),'avg net loss per player',dl(lossPP,B?.loss,usd,false)],[pct(give,1),`given back, target ${fmt(num(C.rewardPct))}%`,dl(give,B?.give)]];
+ const kp=[[pct(fin[0]),'finish puzzle 1',dl(fin[0],B?.fin?.[0])],[pct(fin[L-1],2),`finish all ${L}`,dl(fin[L-1],B?.fin?.[L-1])],[usd0(avg),'avg wager per player',dl(avg,B?.avg,usd0,false)],[usd(lossPP),'avg net loss per player',dl(lossPP,B?.loss,usd,false)],[pct(give,1),`given back of ${D.onWager?'wager':'player loss'}, all players`,dl(give,B?.give)],[pct(keep,1),'Baba keeps of wager',dl(keep,B?.keep)]];
  $('#kpis').innerHTML=kp.map(k=>`<div class="k"><b>${k[0]}</b><span>${k[1]}</span><em>${k[2]}</em></div>`).join('')+
   `<div class="acts">${B?bt('unpin','Clear baseline'):bt('pin','Pin as baseline','btn s p')}${bt('reset','Reset to sheet')}</div>`;
  D.P.forEach((p,i)=>{const f=$(`[data-r="pzr${i}.fin"]`),m=$(`[data-r="pzr${i}.med"]`);if(f)f.textContent=pct(fin[i],i===L-1?2:1);if(m)m.textContent=R.cost[i].length?usd0(med(R.cost[i])):'nobody'});
- const t=$('#tFun');if(t)t.innerHTML=`<thead><tr><th>Puzzle</th><th>Design spend</th><th>Finish rate</th><th>Avg spend to finish</th><th>Median spend to finish</th><th>Avg loss to finish</th><th>Net loss after rewards</th><th>Given back to finishers</th></tr></thead><tbody>`+
- D.P.map((p,i)=>{const a=mean(R.cost[i]),d=dl(fin[i],B?.fin?.[i]);return `<tr><td>${esc(C.puzzles[i].name)}</td><td>${usd0(p.cumSpend)}</td><td class="h">${pct(fin[i],i===L-1?2:1)}${d?`<span class="d">${d}</span>`:''}</td><td>${usd0(a)}</td><td>${usd0(med(R.cost[i]))}</td><td>${usd(a*D.edge)}</td><td>${usd(a*D.edge-p.cumReward)}</td><td>${pct(a>0&&D.edge>0?p.cumReward/(a*D.edge):NaN,1)}</td></tr>`}).join('')+'</tbody>';
- const b=$('#tBand');if(b)b.innerHTML=`<thead><tr><th>Band</th><th>Players</th><th>Avg spend</th><th>Avg net loss</th>${D.P.map((p,i)=>`<th>P${i+1}</th>`).join('')}</tr></thead><tbody>`+
+ const t=$('#tFun');if(t)t.innerHTML=`<thead><tr><th>Puzzle</th><th>Design wager</th><th>Finish rate</th><th>Avg wager to finish</th><th>Median wager to finish</th><th>Avg purchase to finish</th><th>Avg loss to finish</th><th>Net loss after rewards</th><th>Given back to finishers</th></tr></thead><tbody>`+
+ D.P.map((p,i)=>{const a=mean(R.cost[i]),d=dl(fin[i],B?.fin?.[i]);return `<tr><td>${esc(C.puzzles[i].name)}</td><td>${usd0(p.cumSpend)}</td><td class="h">${pct(fin[i],i===L-1?2:1)}${d?`<span class="d">${d}</span>`:''}</td><td>${usd0(a)}</td><td>${usd0(med(R.cost[i]))}</td><td>${usd0(a*D.recycle)}</td><td>${usd(a*D.edge)}</td><td>${usd(a*D.edge-p.cumReward)}</td><td>${pct(D.onWager?(a>0?p.cumReward/a:NaN):(a>0&&D.edge>0?p.cumReward/(a*D.edge):NaN),1)}</td></tr>`}).join('')+'</tbody>';
+ const b=$('#tBand');if(b)b.innerHTML=`<thead><tr><th>Band</th><th>Players</th><th>Avg wager</th><th>Avg net loss</th>${D.P.map((p,i)=>`<th>P${i+1}</th>`).join('')}</tr></thead><tbody>`+
  R.seg.map((s,j)=>{let pr=0;s.done.forEach((x,i)=>pr+=x*D.P[i].reward);return `<tr><td>${esc(C.bands[j].name)}</td><td>${pct(s.n/N,0)}</td><td>${usd0(s.n?s.spend/s.n:NaN)}</td><td>${usd(s.n?(s.spend*D.edge-pr)/s.n:NaN)}</td>`+s.done.map(x=>{const v=s.n?x/s.n:NaN;return `<td class="h" style="background:color-mix(in srgb,var(--ver) ${isFinite(v)?Math.round(v*55):0}%,transparent)">${isFinite(v)?pct(v,0):'n/a'}</td>`}).join('')+'</tr>'}).join('')+'</tbody>';
  const tot=sum(Object.values(R.src))||1;
  const SL=srcList(),raw=SL.map(([k])=>R.src[k]/tot*D.T),amt=raw.map(Math.floor);{let left=Math.round(D.T)-sum(amt);raw.map((v,i)=>[v-amt[i],i]).sort((x,y)=>y[0]-x[0]).forEach(([,i])=>{if(left>0){amt[i]++;left--}})}
@@ -455,7 +483,7 @@ function fillRes(){
   `<div class="tot"><span>All sources</span><span></span><span>100%</span><span class="amt">${fmt(D.T)}</span></div>`;
  const mh=$('#mixHead');if(mh)mh.textContent=`Shards = share × the ${fmt(D.T)} shards needed to finish all puzzles`;
  fillMix();
- const mn=$('#mixNote');if(mn)mn.textContent=`${fmt(R.shards/N,0)} shards per player on average. ${pct(R.chaseFull/N,1)} cleared a full Chase. ${pct(R.near/N,1)} ended one piece short of their next puzzle. Prizes cost ${pct(R.turn?R.prizes/R.turn:NaN,2)} of pack spend.`;
+ const mn=$('#mixNote');if(mn)mn.textContent=`${fmt(R.shards/N,0)} shards per player on average. ${pct(R.chaseFull/N,1)} cleared a full Chase. ${pct(R.near/N,1)} ended one piece short of their next puzzle. Prizes cost ${pct(R.turn?R.prizes/R.turn:NaN,2)} of all wager.`;
 }
 
 /* ---------- outputs: only calculated cells change while typing ---------- */
@@ -463,9 +491,9 @@ function outputs(){
  const O={sv:'$'+(+D.sv.toPrecision(4))};
  D.P.forEach((p,i)=>{O[`pz${i}.sum`]=`${p.pieces.length} pieces · ${fmt(p.S)} shards · ${p.manual?usd0n(p.reward):usd(p.reward)}${p.manual?' prize':''}`;O[`pz${i}.calc`]=usd(p.calc);O[`pz${i}.gb`]=pct(p.give,1);O[`pz${i}.flag`]=(()=>{const want=Math.min(i,C.bands.length-1),bi=bandOf(p.perDay);return bi!==want?'falls in '+C.bands[bi].name:''})();
   p.pieces.forEach((x,k)=>{O[`pz${i}.${k}.cum`]=fmt(x.cum);O[`pz${i}.${k}.v`]=usd(x.v);O[`pz${i}.${k}.sp`]=usd0(x.spend)});
-  O[`pz${i}.g`]=fmt(p.S);O[`pz${i}.v`]=p.manual?usd0n(p.reward):usd(p.reward);O[`pz${i}.sp`]=usd0(p.spend);O[`pz${i}.ls`]=usd(p.loss);O[`pz${i}.nt`]=usd(p.net);O[`pz${i}.csp`]=usd0(p.cumSpend);O[`pz${i}.cv`]=usd(p.cumReward);O[`pz${i}.pd`]=usd0(p.perDay)});
+  O[`pz${i}.g`]=fmt(p.S);O[`pz${i}.v`]=p.manual?usd0n(p.reward):usd(p.reward);O[`pz${i}.sp`]=usd0(p.spend);O[`pz${i}.ls`]=usd(p.loss);O[`pz${i}.nt`]=usd(p.net);O[`pz${i}.bk`]=usd(p.baba);O[`pz${i}.cbuy`]=usd0(p.cumBuy);O[`pz${i}.csp`]=usd0(p.cumSpend);O[`pz${i}.cv`]=usd(p.cumReward);O[`pz${i}.pd`]=usd0(p.perDay)});
  D.P.forEach((p,i)=>{O[`pz${i}.name`]=C.puzzles[i].name;O[`pz${i}.np`]=fmt(p.pieces.length)});
- {const L=sum(D.P.map(p=>p.loss)),CV=sum(D.P.map(p=>p.calc));O['t.np']=fmt(sum(D.P.map(p=>p.pieces.length)));O['t.g']=fmt(D.T);O['t.calc']=usd(CV);O['t.v']=usd(D.V)+' paid';O['t.gb']=pct(L>0?D.V/L:NaN,1);O['t.sp']=usd0(D.P.at(-1)?.cumSpend);O['t.ls']=usd(L);O['t.nt']=usd(sum(D.P.map(p=>p.net)))}
+ {const L=sum(D.P.map(p=>p.loss)),CV=sum(D.P.map(p=>p.calc));O['t.np']=fmt(sum(D.P.map(p=>p.pieces.length)));O['t.g']=fmt(D.T);O['t.calc']=usd(CV);O['t.v']=usd(D.V)+' paid';O['t.gb']=pct(D.onWager?(D.P.at(-1)?.cumSpend>0?D.V/D.P.at(-1).cumSpend:NaN):(L>0?D.V/L:NaN),1);O['t.sp']=usd0(D.P.at(-1)?.cumSpend);O['t.ls']=usd(L);O['t.nt']=usd(sum(D.P.map(p=>p.net)));O['t.bk']=usd(sum(D.P.map(p=>p.baba)))}
  D.crm.forEach((c,i)=>O[`crm${i}.v`]=usd(c.s*D.sv));O['buy.v']=usd(D.buyS*D.sv);
  D.mis.forEach((s,k)=>O[`mis${k}.v`]=usd(s*D.sv));O['mis.s']=fmt(D.misSum);O['mis.v']=usd(D.misSum*D.sv);
  D.bandCum.forEach((c,bi)=>O[`mis.c${bi}`]=usd0(c.at(-1)||0));
@@ -510,7 +538,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');i
  else if(a==='clearPrizes'){C.puzzles.forEach(p=>{p.prize=null});tidy()}
  else if(a==='slide'){const sl=$('#pzSlider'),c=sl?.querySelector('.card');if(sl&&c)sl.scrollBy({left:(+x)*(c.offsetWidth+14),behavior:'smooth'})}
  else if(a==='goPz'){const sl=$('#pzSlider'),c=$('#pzc'+x);if(sl&&c)sl.scrollTo({left:c.offsetLeft-sl.offsetLeft,behavior:'smooth'})}
- else if(a==='pin'){if(!R)return;B={fin:R.done.map(v=>v/R.N),avg:R.turn/R.N,loss:(R.turn*D.edge-R.prizes)/R.N,give:R.turn?R.prizes/(R.turn*D.edge):NaN};try{localStorage.setItem(BKEY,JSON.stringify(B))}catch(e){}fillRes()}
+ else if(a==='pin'){if(!R)return;B={fin:R.done.map(v=>v/R.N),avg:R.turn/R.N,loss:(R.turn*D.edge-R.prizes)/R.N,give:R.turn?R.prizes/(R.turn*(D.onWager?1:D.edge)):NaN,keep:R.turn?(R.turn*D.margin-R.prizes)/R.turn:NaN};try{localStorage.setItem(BKEY,JSON.stringify(B))}catch(e){}fillRes()}
  else if(a==='unpin'){B=null;try{localStorage.removeItem(BKEY)}catch(e){}fillRes()}
  else if(a==='reset'){C=DEF();tidy()}
  else if(a==='load'){try{const v=JSON.parse($('#json').value);if(!valid(v))throw 0;C=Object.assign(DEF(),v,{v:8});tidy();$('#cfgNote').textContent='Loaded.'}catch(err){$('#cfgNote').textContent='That text is not a config from this page.'}}

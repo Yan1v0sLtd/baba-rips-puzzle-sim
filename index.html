@@ -310,14 +310,14 @@ function rEco(){
   </div>
   <h4 class="sub">Items players win</h4>
   <div class="fields">
-   ${fld('Buyback, % of item value','buyback',{a:1})}
+   ${fld('Buyback, % of item value (Baba keeps the rest as a fee)','buyback')}
    ${fld('Share of won value shipped, %','shipShare',{a:1})}
    ${fld('Shipping cost per shipment ($)','shipCost',{a:1})}
    ${fld('Average value per shipment ($)','shipValue',{a:1})}
    <label>Shipping paid by<select data-k="shipPays" data-type="text" aria-label="Shipping paid by"><option value="player"${C.shipPays!=='baba'?' selected':''}>Player</option><option value="baba"${C.shipPays==='baba'?' selected':''}>Baba</option></select></label>
   </div>
   <div class="ret" id="retBox"></div>
-  <p class="note">Amber cells are guesses. Other pack sites buy back at 84% to 100% of value and charge about $6 to $20 to ship a card. Real player return = RTP × (sold back share × buyback + shipped share × (1 − shipping ÷ shipment value)).</p></div>
+  <p class="note">Buyback 90% is Baba's 10% fee. Amber cells are guesses. Other pack sites buy back at 84% to 100% of value and charge about $6 to $20 to ship a card. Real player return = RTP × (sold back share × buyback + shipped share × (1 − shipping ÷ shipment value)).</p></div>
  <div class="card"><h3>Puzzles, calculated ${bt('go-pz','Edit pieces')}</h3><div class="scroll"><table id="tEco"></table></div></div>
  <details><summary>Size the puzzles from Amihai's wager roofs</summary><div class="in">
   <div class="fields">${fld('Share of the band roof a finisher wagers, %','share',{a:1})}</div>

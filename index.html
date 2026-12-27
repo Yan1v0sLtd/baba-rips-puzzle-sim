@@ -65,6 +65,8 @@ td.h{font-weight:600}
 .sbar b{font:600 11.5px "Instrument Sans",sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35);padding:0 4px}.sbar em{font-size:12.5px;color:var(--mut);padding:6px}
 .mixsel{gap:6px;flex-wrap:wrap;align-items:center}.mixsel .btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .mixsum{font-size:15px;margin:10px 0}
+.cfgsel{width:auto;min-height:30px;padding:3px 8px;font:600 13px "Instrument Sans",sans-serif}
+.kpis .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 h4.sub{margin:14px 0 6px;font:700 14px "Instrument Sans",sans-serif}
 .ret{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--pan)}.ret .rg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.ret .rg b{display:block;font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;color:var(--ver)}.ret .rg span{font-size:12px;color:var(--mut)}
 @media(max-width:700px){.ret .rg{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -156,7 +158,16 @@ details[open] summary::before{content:"−"}
 </main>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const KEY='babaRipsPuzzle.v8',BKEY='babaRipsPuzzle.v8.base';
+const KEY='babaRipsPuzzle.v8',BKEY='babaRipsPuzzle.v8.base',MINEKEY='babaRipsPuzzle.v8.mine';
+const PRESETS={
+ sheet:{name:'Sheet baseline',make:()=>DEF()},
+ split30:{name:'Chase 30 / LiveOps 15 / Sales 15',make:()=>{const c=DEF();
+  // earned-share targets for the average player: Chase 30%, LiveOps (CRM updates, fixed) 15%, Sales (purchases) 15%, missions + MiniGame 40%
+  c.chase.steps.forEach((s,i)=>s.s=[2,4,8,12,35,81,116,344,459,920][i]);
+  c.buy.shards=184;
+  [9,9,9,19,28].forEach((v,i)=>{if(c.missions[i])c.missions[i].s=v});
+  [7,27,49,53,117].forEach((v,i)=>{if(c.puzzles[i])c.puzzles[i].prize=v});
+  return c}}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
 const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'n/a';
@@ -396,6 +407,11 @@ function rSrc(){
  fillMix();
 }
 document.addEventListener('change',e=>{const k=e.target?.dataset?.k||'';if(/^bands\.\d+\.name$/.test(k)){const id=document.activeElement?.dataset?.k;renderAll();if(id){const el=$(`[data-k="${id}"]`);if(el)el.focus()}}});
+document.addEventListener('change',e=>{if(e.target?.id!=='cfgSel')return;const v=e.target.value;if(!v)return;
+ if(v==='mine'){try{const x=JSON.parse(localStorage.getItem(MINEKEY));if(valid(x))C=Object.assign(DEF(),x,{v:8})}catch(err){}}
+ else{try{if(!localStorage.getItem('babaRipsPuzzle.v8.preset'))localStorage.setItem(MINEKEY,JSON.stringify(C))}catch(err){}C=PRESETS[v].make()}
+ try{v==='mine'?localStorage.removeItem('babaRipsPuzzle.v8.preset'):localStorage.setItem('babaRipsPuzzle.v8.preset',v)}catch(err){}
+ save();renderAll()});
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('details.fold'))return;FOLD[d.dataset.fold]=d.open;try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(x){}},true);
 
 function fillSup(){fillMix()}
@@ -473,7 +489,7 @@ function fillRes(){
  const dl=(v,b,f,pp=true)=>{if(b==null||!isFinite(b)||!isFinite(v))return '';const d=v-b;if(Math.abs(d)<1e-9)return 'same as baseline';return `<span class="${d>0?'up':'dn'}">${d>0?'+':'−'}${pp?(Math.abs(d)*100).toFixed(1)+' pts':f(Math.abs(d))}</span> vs baseline`};
  const kp=[[pct(fin[0]),'finish puzzle 1',dl(fin[0],B?.fin?.[0])],[pct(fin[L-1],2),`finish all ${L}`,dl(fin[L-1],B?.fin?.[L-1])],[usd0(avg),'avg wager per player',dl(avg,B?.avg,usd0,false)],[usd(lossPP),'avg net loss per player',dl(lossPP,B?.loss,usd,false)],[pct(give,1),`given back of ${D.onWager?'wager':'player loss'}, all players`,dl(give,B?.give)],[pct(keep,1),'Baba keeps of wager',dl(keep,B?.keep)]];
  $('#kpis').innerHTML=kp.map(k=>`<div class="k"><b>${k[0]}</b><span>${k[1]}</span><em>${k[2]}</em></div>`).join('')+
-  `<div class="acts">${B?bt('unpin','Clear baseline'):bt('pin','Pin as baseline','btn s p')}${bt('reset','Reset to sheet')}</div>`;
+  `<div class="acts"><select id="cfgSel" class="cfgsel" aria-label="Switch config"><option value="">Switch config…</option>${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('')}${localStorage.getItem(MINEKEY)?'<option value="mine">My config before switching</option>':''}</select>${B?bt('unpin','Clear baseline'):bt('pin','Pin as baseline','btn s p')}${bt('reset','Reset to sheet')}</div>`;
  D.P.forEach((p,i)=>{const f=$(`[data-r="pzr${i}.fin"]`),m=$(`[data-r="pzr${i}.med"]`);if(f)f.textContent=pct(fin[i],i===L-1?2:1);if(m)m.textContent=R.cost[i].length?usd0(med(R.cost[i])):'nobody'});
  const t=$('#tFun');if(t)t.innerHTML=`<thead><tr><th>Puzzle</th><th>Design wager</th><th>Finish rate</th><th>Avg wager to finish</th><th>Median wager to finish</th><th>Avg purchase to finish</th><th>Avg loss to finish</th><th>Net loss after rewards</th><th>Given back to finishers</th></tr></thead><tbody>`+
  D.P.map((p,i)=>{const a=mean(R.cost[i]),d=dl(fin[i],B?.fin?.[i]);return `<tr><td>${esc(C.puzzles[i].name)}</td><td>${usd0(p.cumSpend)}</td><td class="h">${pct(fin[i],i===L-1?2:1)}${d?`<span class="d">${d}</span>`:''}</td><td>${usd0(a)}</td><td>${usd0(med(R.cost[i]))}</td><td>${usd0(a*D.recycle)}</td><td>${usd(a*D.edge)}</td><td>${usd(a*D.edge-p.cumReward)}</td><td>${pct(D.onWager?(a>0?p.cumReward/a:NaN):(a>0&&D.edge>0?p.cumReward/(a*D.edge):NaN),1)}</td></tr>`}).join('')+'</tbody>';
@@ -516,7 +532,7 @@ function renderAll(){D=design(C);rRes();rEco();rPz();rSrc();rPl();if(!$('#tab-mo
 document.addEventListener('input',e=>{const el=e.target.closest?.('[data-k]');if(!el)return;
  const t=el.dataset.type;let v;
  if(t==='check')v=el.checked;else if(t==='text')v=el.value;else if(t==='opt'){v=el.value===''?null:(isFinite(parseFloat(el.value))?num(el.value):undefined);if(v===undefined)return}else{if(el.value===''||!isFinite(parseFloat(el.value)))return;v=num(el.value)}
- setP(el.dataset.k,v);$$(`[data-k="${el.dataset.k}"]`).forEach(o=>{if(o!==el&&o.type!=='checkbox')o.value=el.value});save();update()});
+ setP(el.dataset.k,v);try{localStorage.removeItem('babaRipsPuzzle.v8.preset')}catch(err){}$$(`[data-k="${el.dataset.k}"]`).forEach(o=>{if(o!==el&&o.type!=='checkbox')o.value=el.value});save();update()});
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');if(!b)return;const [a,x,y]=b.dataset.act.split('.');
  const tidy=()=>{save();renderAll()};
  if(a==='addPz'){const last=C.puzzles.at(-1);C.puzzles.push({name:'Puzzle '+(C.puzzles.length+1),shards:last?[...last.shards]:[10,10,10]});tidy()}

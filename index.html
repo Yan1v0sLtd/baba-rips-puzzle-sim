@@ -17,7 +17,9 @@ h1{font-size:clamp(28px,4vw,40px)}h3{font-size:20px;margin:0 0 8px}
 header{background:var(--ver);color:#fff;padding:18px 0 14px}
 header p{margin:4px 0 0;font-size:15px;max-width:80ch}
 .bar0{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);box-shadow:0 2px 10px rgba(0,0,0,.06)}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:14px;align-items:end;padding:10px 0}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:14px;align-items:start;padding:10px 0}
+.kpis .acts{align-self:center}
+.k span{min-height:2.6em;line-height:1.3}
 @media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .acts{grid-column:1/-1}}
 .k b{display:block;font:800 clamp(22px,2.6vw,30px)/1 "Sofia Sans Condensed",sans-serif;color:var(--ver)}
 .k span{display:block;font-size:12.5px;color:var(--mut)}
@@ -497,7 +499,7 @@ function rRes(){
 function fillRes(){
  const L=D.P.length,N=R.N,fin=R.done.map(x=>x/N),avg=R.turn/N,lossPP=(R.turn*D.edge-R.prizes)/N,give=R.turn?R.prizes/(R.turn*(D.onWager?1:D.edge)):NaN,keep=R.turn?(R.turn*D.margin-R.prizes)/R.turn:NaN;
  const dl=(v,b,f,pp=true)=>{if(b==null||!isFinite(b)||!isFinite(v))return '';const d=v-b;if(Math.abs(d)<1e-9)return 'same as baseline';return `<span class="${d>0?'up':'dn'}">${d>0?'+':'−'}${pp?(Math.abs(d)*100).toFixed(1)+' pts':f(Math.abs(d))}</span> vs baseline`};
- const kp=[[pct(fin[0]),'finish puzzle 1',dl(fin[0],B?.fin?.[0])],[pct(fin[L-1],2),`finish all ${L}`,dl(fin[L-1],B?.fin?.[L-1])],[usd0(avg),'avg wager per player',dl(avg,B?.avg,usd0,false)],[usd(lossPP),'avg net loss per player',dl(lossPP,B?.loss,usd,false)],[pct(give,1),`given back of ${D.onWager?'wager':'player loss'}, all players`,dl(give,B?.give)],[pct(keep,1),'Baba keeps of wager',dl(keep,B?.keep)]];
+ const kp=[[pct(fin[0]),'finish puzzle 1',dl(fin[0],B?.fin?.[0])],[pct(fin[L-1],2),`finish all ${L}`,dl(fin[L-1],B?.fin?.[L-1])],[usd0(avg),'avg wager per player',dl(avg,B?.avg,usd0,false)],[usd(lossPP),'avg net loss per player',dl(lossPP,B?.loss,usd,false)],[pct(give,1),`given back of ${D.onWager?'wager':'player loss'}`,dl(give,B?.give)],[pct(keep,1),'Baba keeps of wager',dl(keep,B?.keep)]];
  $('#kpis').innerHTML=kp.map(k=>`<div class="k"><b>${k[0]}</b><span>${k[1]}</span><em>${k[2]}</em></div>`).join('')+
   `<div class="acts"><select id="cfgSel" class="cfgsel" aria-label="Switch config"><option value="">Switch config…</option>${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('')}${localStorage.getItem(MINEKEY)?'<option value="mine">My config before switching</option>':''}</select>${B?bt('unpin','Clear baseline'):bt('pin','Pin as baseline','btn s p')}${bt('reset','Reset to sheet')}</div>`;
  D.P.forEach((p,i)=>{const f=$(`[data-r="pzr${i}.fin"]`),m=$(`[data-r="pzr${i}.med"]`);if(f)f.textContent=pct(fin[i],i===L-1?2:1);if(m)m.textContent=R.cost[i].length?usd0(med(R.cost[i])):'nobody'});

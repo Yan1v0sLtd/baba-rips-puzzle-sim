@@ -160,6 +160,16 @@ details[open] summary::before{content:"−"}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const KEY='babaRipsPuzzle.v8',BKEY='babaRipsPuzzle.v8.base',MINEKEY='babaRipsPuzzle.v8.mine';
 const PRESETS={
+ rules7:{name:'7-day plan: Chase 30% a day, LiveOps 15%, Sales 15%',make:()=>{const c=DEF();
+  // Dec 28 rules: RTP 90%, feature pays 0.5% of all wager (reward 0.64% of finisher wager, since non-finishers win nothing),
+  // Chase every day for all players worth 30% of puzzle shards (771) with most on the last mission, full Chase at $610 (top band roof),
+  // LiveOps 15% (385) and Sales 15% (385) over 7 days, missions and MiniGame off
+  c.rtp=90;c.rewardPct=0.64;c.rewardBase='wager';c.days=7;
+  c.chase.days='1, 2, 3, 4, 5, 6, 7';c.chase.win=1;
+  const e=[1,1,8,0,25,50,75,100,150,200],sh=[5,8,10,15,20,30,45,70,110,458];c.chase.steps.forEach((s,i)=>{s.e=e[i];s.s=sh[i]});
+  c.crm=[{name:'Dynamo',shards:14,claim:80},{name:'CRM',shards:14,claim:20},{name:'Email marketing',shards:14,claim:30},{name:'Social media',shards:13,claim:20}];
+  c.buy.shards=55;c.missions.forEach(m=>m.s=0);c.mini.days='';
+  return c}},
  sheet:{name:'Sheet baseline',make:()=>DEF()},
  split30:{name:'Chase 30 / LiveOps 15 / Sales 15',make:()=>{const c=DEF();
   // earned-share targets for the average player: Chase 30%, LiveOps (CRM updates, fixed) 15%, Sales (purchases) 15%, missions + MiniGame 40%
@@ -288,7 +298,7 @@ const q=(a,p)=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y);return s
 /* ---------- state ---------- */
 let C,D,R,B=null;
 function valid(x){return x&&Array.isArray(x.puzzles)&&Array.isArray(x.crm)&&Array.isArray(x.missions)&&Array.isArray(x.bands)&&x.chase&&x.mini&&x.buy}
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))return Object.assign(DEF(),x,{v:8})}catch(e){}return DEF()}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))return Object.assign(DEF(),x,{v:8})}catch(e){}return PRESETS.rules7.make()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}}
 try{B=JSON.parse(localStorage.getItem(BKEY))}catch(e){B=null}
 function getP(path){return path.split('.').reduce((o,k)=>o?.[k],C)}

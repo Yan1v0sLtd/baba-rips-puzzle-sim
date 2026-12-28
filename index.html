@@ -590,7 +590,9 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');i
  else if(a==='cfgLoad'){const n=decodeURIComponent(b.dataset.act.slice(8)),x=getSaved()[n];if(valid(x)){C=Object.assign(DEF(),JSON.parse(JSON.stringify(x)),{v:8});curName=n;save();renderAll();rCfg(`Loaded "${n}".`)}}
  else if(a==='cfgDel'){const n=decodeURIComponent(b.dataset.act.slice(7)),sv=getSaved();delete sv[n];putSaved(sv);if(curName===n)curName='';rCfg(`Deleted "${n}".`);if(R)fillRes()}
  else if(a==='cfgExport'){const sv=getSaved();if(curName===''&&!Object.keys(sv).length)sv['Current config']=C;const blob=new Blob([JSON.stringify(Object.keys(sv).length?sv:{'Current config':C},null,1)],{type:'application/json'});
-  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='baba-rips-puzzle-configs.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);rCfg('Downloaded baba-rips-puzzle-configs.json.')}
+  const fn='baba-rips-puzzle-configs.json',viaLink=()=>{const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=fn;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);rCfg('Downloaded '+fn+'.')};
+  if(window.claude&&typeof window.claude.use==='function'){window.claude.use('downloads').then(dl=>{if(!dl){viaLink();return}
+   dl.save({filename:fn,data:blob}).then(()=>rCfg('Saved '+fn+'.')).catch(err=>rCfg(err&&err.code==='declined'?'Download cancelled.':'This view could not save the file. Open the page on Vercel to download it.'))}).catch(viaLink)}else viaLink()}
  else if(a==='foldAll'){$$('#tab-src details.fold').forEach(d=>{d.open=x==='1';FOLD[d.dataset.fold]=d.open});try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(e){}}
  else if(a==='roundPz'){const p=D.P[+x];if(p){C.puzzles[+x].prize=Math.round(p.calc);tidy()}}
  else if(a==='roundAll'){D.P.forEach((p,i)=>C.puzzles[i].prize=Math.round(p.calc));tidy()}

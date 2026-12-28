@@ -93,8 +93,8 @@ input.prz{width:84px;font-weight:700}input.prz::placeholder{font-weight:400}
 .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin:10px 0 0}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--ln)}
 .lg .ia{background:var(--amb);border-color:var(--ambl)}.lg .ic{background:var(--pan)}
-.mix div{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) 3em 4.5em;gap:8px;align-items:center;margin:5px 0;font-size:14px}
-.mix .amt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.mix div.tot{border-top:1px solid var(--ln);padding-top:5px;font-weight:600}
+.mix div{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) 3em 4.5em 4.5em 5.5em;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.mix .amt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.mix .off{font-weight:600;color:var(--mut)}.mix div.hd{font-size:12px;color:var(--mut);font-weight:600;margin-bottom:2px}.mix div.hd .amt{font-weight:600}.mix div.tot{border-top:1px solid var(--ln);padding-top:5px;font-weight:600}
 .mix div span:nth-child(3){text-align:right}
 .mb{height:14px;background:var(--pan);border-radius:4px;overflow:hidden}.mb i{display:block;height:100%;background:var(--ver)}
 .d{display:block;font-size:11.5px;color:var(--mut)}.d.up{color:var(--ok)}.d.dn{color:var(--ver)}
@@ -507,9 +507,11 @@ function fillRes(){
  R.seg.map((s,j)=>{let pr=0;s.done.forEach((x,i)=>pr+=x*D.P[i].reward);return `<tr><td>${esc(C.bands[j].name)}</td><td>${pct(s.n/N,0)}</td><td>${usd0(s.n?s.spend/s.n:NaN)}</td><td>${usd(s.n?(s.spend*D.edge-pr)/s.n:NaN)}</td>`+s.done.map(x=>{const v=s.n?x/s.n:NaN;return `<td class="h" style="background:color-mix(in srgb,var(--ver) ${isFinite(v)?Math.round(v*55):0}%,transparent)">${isFinite(v)?pct(v,0):'n/a'}</td>`}).join('')+'</tr>'}).join('')+'</tbody>';
  const tot=sum(Object.values(R.src))||1;
  const SL=srcList(),raw=SL.map(([k])=>R.src[k]/tot*D.T),amt=raw.map(Math.floor);{let left=Math.round(D.T)-sum(amt);raw.map((v,i)=>[v-amt[i],i]).sort((x,y)=>y[0]-x[0]).forEach(([,i])=>{if(left>0){amt[i]++;left--}})}
- const m=$('#mix');if(m)m.innerHTML=SL.map(([k,n],i)=>{const f=R.src[k]/tot;return `<div><span>${esc(n)}</span><span class="mb"><i style="width:${(f*100).toFixed(1)}%;background:${colOf(k)}"></i></span><span>${pct(f,0)}</span><span class="amt">${fmt(amt[i])}</span></div>`}).join('')+
-  `<div class="tot"><span>All sources</span><span></span><span>100%</span><span class="amt">${fmt(D.T)}</span></div>`;
- const mh=$('#mixHead');if(mh)mh.textContent=`Shards = share × the ${fmt(D.T)} shards needed to finish all puzzles`;
+ const offOf=k=>(D.offer.find(o=>o.k===k)||{v:0}).v;
+ const m=$('#mix');if(m)m.innerHTML=`<div class="hd"><span>Source</span><span>Earned by players</span><span>Share</span><span class="amt">Shards</span><span class="amt">Offered</span><span class="amt">% of needed</span></div>`+
+  SL.map(([k,n],i)=>{const f=R.src[k]/tot,o=offOf(k);return `<div><span>${esc(n)}</span><span class="mb"><i style="width:${(f*100).toFixed(1)}%;background:${colOf(k)}"></i></span><span>${pct(f,0)}</span><span class="amt">${fmt(amt[i])}</span><span class="amt off">${fmt(o)}</span><span class="amt off">${pct(D.T?o/D.T:NaN,0)}</span></div>`}).join('')+
+  `<div class="tot"><span>All sources</span><span></span><span>100%</span><span class="amt">${fmt(D.T)}</span><span class="amt off">${fmt(D.offerT)}</span><span class="amt off">${pct(D.T?D.offerT/D.T:NaN,0)}</span></div>`;
+ const mh=$('#mixHead');if(mh)mh.textContent=`Earned: share of the shards players actually collect, × the ${fmt(D.T)} needed to finish all puzzles. Offered: the most one player can collect over the event, and that as a % of the ${fmt(D.T)} needed.`;
  fillMix();
  const mn=$('#mixNote');if(mn)mn.textContent=`${fmt(R.shards/N,0)} shards per player on average. ${pct(R.chaseFull/N,1)} cleared a full Chase. ${pct(R.near/N,1)} ended one piece short of their next puzzle. Prizes cost ${pct(R.turn?R.prizes/R.turn:NaN,2)} of all wager.`;
 }

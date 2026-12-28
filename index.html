@@ -67,6 +67,9 @@ td.h{font-weight:600}
 .sbar b{font:600 11.5px "Instrument Sans",sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35);padding:0 4px}.sbar em{font-size:12.5px;color:var(--mut);padding:6px}
 .mixsel{gap:6px;flex-wrap:wrap;align-items:center}.mixsel .btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .mixsum{font-size:15px;margin:10px 0}
+.cfgbox{border-top:1px solid var(--ln);padding:10px 0 12px}.cfgin{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.cfgin label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;color:var(--mut);min-width:260px;flex:0 1 340px}
+.cfglist{margin-top:10px;display:grid;gap:6px;max-width:560px}.cfglist>b{font-size:13px;color:var(--mut)}.cfglist div{display:flex;gap:8px;align-items:center}.cfglist span{flex:1;font-weight:600}
+.filebtn{display:inline-flex;align-items:center;cursor:pointer}
 .cfgsel{width:auto;min-height:30px;padding:3px 8px;font:600 13px "Instrument Sans",sans-serif}
 .kpis .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 h4.sub{margin:14px 0 6px;font:700 14px "Instrument Sans",sans-serif}
@@ -141,7 +144,7 @@ details[open] summary::before{content:"−"}
  <h1>Baba Rips Puzzle economy</h1>
  <p>Change any white or amber cell. Everything else is calculated, and the simulated players update the results.</p>
 </div></header>
-<div class="bar0"><div class="w"><div class="kpis" id="kpis"></div></div></div>
+<div class="bar0"><div class="w"><div class="kpis" id="kpis"></div><div class="cfgbox" id="cfgBox" hidden></div></div></div>
 <main class="w">
  <div class="tabs" role="tablist">
   <button role="tab" id="tb-res" aria-controls="tab-res" aria-selected="true">Results</button>
@@ -161,6 +164,10 @@ details[open] summary::before{content:"−"}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const KEY='babaRipsPuzzle.v8',BKEY='babaRipsPuzzle.v8.base',MINEKEY='babaRipsPuzzle.v8.mine';
+const SAVEDKEY='babaRipsPuzzle.v8.saved';
+const getSaved=()=>{try{const x=JSON.parse(localStorage.getItem(SAVEDKEY));return x&&typeof x==='object'?x:{}}catch(e){return {}}};
+const putSaved=o=>{try{localStorage.setItem(SAVEDKEY,JSON.stringify(o));return true}catch(e){return false}};
+let curName='';
 const PRESETS={
  rules7:{name:'7-day plan: Chase 30% a day, LiveOps 15%, Sales 15%',make:()=>{const c=DEF();
   // Dec 28 rules: RTP 90%, feature pays 0.5% of all wager (reward 0.64% of finisher wager, since non-finishers win nothing),
@@ -420,10 +427,19 @@ function rSrc(){
 }
 document.addEventListener('change',e=>{const k=e.target?.dataset?.k||'';if(/^bands\.\d+\.name$/.test(k)){const id=document.activeElement?.dataset?.k;renderAll();if(id){const el=$(`[data-k="${id}"]`);if(el)el.focus()}}});
 document.addEventListener('change',e=>{if(e.target?.id!=='cfgSel')return;const v=e.target.value;if(!v)return;
- if(v==='mine'){try{const x=JSON.parse(localStorage.getItem(MINEKEY));if(valid(x))C=Object.assign(DEF(),x,{v:8})}catch(err){}}
- else{try{if(!localStorage.getItem('babaRipsPuzzle.v8.preset'))localStorage.setItem(MINEKEY,JSON.stringify(C))}catch(err){}C=PRESETS[v].make()}
+ if(v.startsWith('saved:')){const n=v.slice(6),x=getSaved()[n];if(valid(x)){C=Object.assign(DEF(),JSON.parse(JSON.stringify(x)),{v:8});curName=n}}
+ else if(v==='mine'){try{const x=JSON.parse(localStorage.getItem(MINEKEY));if(valid(x))C=Object.assign(DEF(),x,{v:8})}catch(err){};curName=''}
+ else{try{if(!localStorage.getItem('babaRipsPuzzle.v8.preset'))localStorage.setItem(MINEKEY,JSON.stringify(C))}catch(err){}C=PRESETS[v].make();curName=''}
  try{v==='mine'?localStorage.removeItem('babaRipsPuzzle.v8.preset'):localStorage.setItem('babaRipsPuzzle.v8.preset',v)}catch(err){}
  save();renderAll()});
+function rCfg(msg){const b=$('#cfgBox');if(!b)return;const sv=getSaved(),names=Object.keys(sv).sort();
+ b.innerHTML=`<div class="cfgin"><label>Save the current config as<input type="text" id="cfgName" value="${esc(curName)}" placeholder="for example 7-day plan v2" aria-label="Config name"></label>${bt('cfgSave','Save','btn s p')}${bt('cfgClose','Close','btn s')}</div>
+ ${names.length?`<div class="cfglist"><b>Saved configs</b>${names.map(n=>`<div><span>${esc(n)}</span>${bt('cfgLoad.'+encodeURIComponent(n),'Load','btn s')}${bt('cfgDel.'+encodeURIComponent(n),'Delete','btn s')}</div>`).join('')}</div>`:'<p class="note">No saved configs yet.</p>'}
+ <div class="row">${bt('cfgExport','Download all as a file','btn s')}<label class="btn s filebtn">Load from a file<input type="file" id="cfgFile" accept=".json,application/json" hidden></label><span class="note" id="cfgMsg" style="margin:0">${esc(msg||'Saved configs stay in this browser. Download a file to move them to another computer or share them.')}</span></div>`}
+document.addEventListener('change',e=>{if(e.target?.id!=='cfgFile')return;const f=e.target.files?.[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const x=JSON.parse(r.result);let added=0;const sv=getSaved();
+  if(valid(x)){sv[f.name.replace(/\.json$/i,'')]=x;added=1}else if(x&&typeof x==='object'){for(const [n,c] of Object.entries(x))if(valid(c)){sv[n]=c;added++}}
+  if(!added)throw 0;putSaved(sv);rCfg(`Added ${added} config${added===1?'':'s'} from the file.`);fillRes()}catch(err){rCfg('That file has no configs from this page.')}};r.readAsText(f)});
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('details.fold'))return;FOLD[d.dataset.fold]=d.open;try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(x){}},true);
 
 function fillSup(){fillMix()}
@@ -501,7 +517,7 @@ function fillRes(){
  const dl=(v,b,f,pp=true)=>{if(b==null||!isFinite(b)||!isFinite(v))return '';const d=v-b;if(Math.abs(d)<1e-9)return 'same as baseline';return `<span class="${d>0?'up':'dn'}">${d>0?'+':'−'}${pp?(Math.abs(d)*100).toFixed(1)+' pts':f(Math.abs(d))}</span> vs baseline`};
  const kp=[[pct(fin[0]),'finish puzzle 1',dl(fin[0],B?.fin?.[0])],[pct(fin[L-1],2),`finish all ${L}`,dl(fin[L-1],B?.fin?.[L-1])],[usd0(avg),'avg wager per player',dl(avg,B?.avg,usd0,false)],[usd(lossPP),'avg net loss per player',dl(lossPP,B?.loss,usd,false)],[pct(give,1),`given back of ${D.onWager?'wager':'player loss'}`,dl(give,B?.give)],[pct(keep,1),'Baba keeps of wager',dl(keep,B?.keep)]];
  $('#kpis').innerHTML=kp.map(k=>`<div class="k"><b>${k[0]}</b><span>${k[1]}</span><em>${k[2]}</em></div>`).join('')+
-  `<div class="acts"><select id="cfgSel" class="cfgsel" aria-label="Switch config"><option value="">Switch config…</option>${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('')}${localStorage.getItem(MINEKEY)?'<option value="mine">My config before switching</option>':''}</select>${B?bt('unpin','Clear baseline'):bt('pin','Pin as baseline','btn s p')}${bt('reset','Reset to sheet')}</div>`;
+  `<div class="acts"><select id="cfgSel" class="cfgsel" aria-label="Switch config"><option value="">${curName?esc('Config: '+curName):'Switch config…'}</option><optgroup label="Ready-made">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('')}</optgroup>${Object.keys(getSaved()).length?`<optgroup label="My saved configs">${Object.keys(getSaved()).sort().map(n=>`<option value="saved:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:''}${localStorage.getItem(MINEKEY)?'<option value="mine">My config before switching</option>':''}</select>${bt('cfgOpen','Save or load','btn s')}${B?bt('unpin','Clear baseline'):bt('pin','Pin as baseline','btn s p')}${bt('reset','Reset to sheet')}</div>`;
  D.P.forEach((p,i)=>{const f=$(`[data-r="pzr${i}.fin"]`),m=$(`[data-r="pzr${i}.med"]`);if(f)f.textContent=pct(fin[i],i===L-1?2:1);if(m)m.textContent=R.cost[i].length?usd0(med(R.cost[i])):'nobody'});
  const t=$('#tFun');if(t)t.innerHTML=`<thead><tr><th>Puzzle</th><th>Design wager</th><th>Finish rate</th><th>Avg wager to finish</th><th>Median wager to finish</th><th>Avg purchase to finish</th><th>Avg loss to finish</th><th>Net loss after rewards</th><th>Given back to finishers</th></tr></thead><tbody>`+
  D.P.map((p,i)=>{const a=mean(R.cost[i]),d=dl(fin[i],B?.fin?.[i]);return `<tr><td>${esc(C.puzzles[i].name)}</td><td>${usd0(p.cumSpend)}</td><td class="h">${pct(fin[i],i===L-1?2:1)}${d?`<span class="d">${d}</span>`:''}</td><td>${usd0(a)}</td><td>${usd0(med(R.cost[i]))}</td><td>${usd0(a*D.recycle)}</td><td>${usd(a*D.edge)}</td><td>${usd(a*D.edge-p.cumReward)}</td><td>${pct(D.onWager?(a>0?p.cumReward/a:NaN):(a>0&&D.edge>0?p.cumReward/(a*D.edge):NaN),1)}</td></tr>`}).join('')+'</tbody>';
@@ -567,6 +583,14 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');i
   tidy();$('#sizeNote').textContent='Shards resized.'}
  else if(a==='go-pz')$('#tb-pz').click();
  else if(a==='mixBand'){mixBand=+x;fillMix()}
+ else if(a==='cfgOpen'){const b=$('#cfgBox');b.hidden=!b.hidden;if(!b.hidden){rCfg();$('#cfgName')?.focus()}}
+ else if(a==='cfgClose'){$('#cfgBox').hidden=true}
+ else if(a==='cfgSave'){const n=($('#cfgName')?.value||'').trim();if(!n){rCfg('Type a name first.');return}const sv=getSaved(),had=n in sv;sv[n]=JSON.parse(JSON.stringify(C));
+  if(!putSaved(sv)){rCfg('This browser would not save it. Download a file instead.');return}curName=n;try{localStorage.removeItem('babaRipsPuzzle.v8.preset')}catch(err){}rCfg(had?`Updated "${n}".`:`Saved "${n}".`);if(R)fillRes()}
+ else if(a==='cfgLoad'){const n=decodeURIComponent(b.dataset.act.slice(8)),x=getSaved()[n];if(valid(x)){C=Object.assign(DEF(),JSON.parse(JSON.stringify(x)),{v:8});curName=n;save();renderAll();rCfg(`Loaded "${n}".`)}}
+ else if(a==='cfgDel'){const n=decodeURIComponent(b.dataset.act.slice(7)),sv=getSaved();delete sv[n];putSaved(sv);if(curName===n)curName='';rCfg(`Deleted "${n}".`);if(R)fillRes()}
+ else if(a==='cfgExport'){const sv=getSaved();if(curName===''&&!Object.keys(sv).length)sv['Current config']=C;const blob=new Blob([JSON.stringify(Object.keys(sv).length?sv:{'Current config':C},null,1)],{type:'application/json'});
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='baba-rips-puzzle-configs.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);rCfg('Downloaded baba-rips-puzzle-configs.json.')}
  else if(a==='foldAll'){$$('#tab-src details.fold').forEach(d=>{d.open=x==='1';FOLD[d.dataset.fold]=d.open});try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(e){}}
  else if(a==='roundPz'){const p=D.P[+x];if(p){C.puzzles[+x].prize=Math.round(p.calc);tidy()}}
  else if(a==='roundAll'){D.P.forEach((p,i)=>C.puzzles[i].prize=Math.round(p.calc));tidy()}

@@ -46,8 +46,8 @@ input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--ver)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
-.fields label{display:block;font-size:13px;font-weight:600;color:var(--mut)}
-.fields label input{margin-top:3px}
+.fields label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;color:var(--mut);line-height:1.3}
+.fields label>input,.fields label>select,.fields label>.out{margin-top:auto}
 .out{display:flex;align-items:center;justify-content:flex-end;min-height:36px;margin-top:3px;padding:5px 8px;border-radius:7px;background:var(--pan);font:600 15px "Instrument Sans";color:var(--ink);font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
@@ -71,7 +71,7 @@ h4.sub{margin:14px 0 6px;font:700 14px "Instrument Sans",sans-serif}
 .ret{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--pan)}.ret .rg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.ret .rg b{display:block;font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;color:var(--ver)}.ret .rg span{font-size:12px;color:var(--mut)}
 @media(max-width:700px){.ret .rg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .warn{margin:8px 0 0;padding:8px 10px;border-radius:7px;background:color-mix(in srgb,var(--ver) 14%,transparent);color:var(--ink);font-weight:600;font-size:13.5px}
-.fields select{font:15px "Instrument Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:7px;padding:5px 8px;min-height:36px;width:100%;margin-top:3px}
+.fields select{font:15px "Instrument Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:7px;padding:5px 8px;min-height:36px;width:100%}
 details.card.fold{border:1px solid var(--ln);border-radius:10px;padding:0;margin:0 0 16px}
 details.fold>summary{display:block;min-height:0;padding:12px 14px;font:inherit;border-radius:10px}
 details.fold>summary::before{content:none}

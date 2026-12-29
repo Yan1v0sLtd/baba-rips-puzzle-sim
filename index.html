@@ -175,12 +175,13 @@ const putSaved=o=>{try{localStorage.setItem(SAVEDKEY,JSON.stringify(o));return t
 let curName='';
 const PRESETS={
  rules7:{name:'7-day plan: Chase 30% a day, LiveOps 15%, Sales 15%',make:()=>{const c=DEF();
-  // Dec 28 rules: RTP 90%, feature pays 0.5% of all wager (reward 0.64% of finisher wager, since non-finishers win nothing),
+  // Dec 28 rules: RTP 90%, feature pays 0.5% of all wager (reward 0.56% of finisher wager, since non-finishers win nothing),
+  // Dec 29: steps 5 and 6 lowered to $10 and $25 (cum $20, $45) so lowest-band players reach them; the $40 moved to step 10 to keep the $610 total,
   // Chase every day for all players worth 30% of puzzle shards (771) with most on the last mission, full Chase at $610 (top band roof),
   // LiveOps 15% (385) and Sales 15% (385) over 7 days, missions and MiniGame off
-  c.rtp=90;c.rewardPct=0.64;c.rewardBase='wager';c.days=7;
+  c.rtp=90;c.rewardPct=0.56;c.rewardBase='wager';c.days=7;
   c.chase.days='1, 2, 3, 4, 5, 6, 7';c.chase.win=1;
-  const e=[1,1,8,0,25,50,75,100,150,200],sh=[5,8,10,15,20,30,45,70,110,458];c.chase.steps.forEach((s,i)=>{s.e=e[i];s.s=sh[i]});
+  const e=[1,1,8,0,10,25,75,100,150,240],sh=[5,8,10,15,20,30,45,70,110,458];c.chase.steps.forEach((s,i)=>{s.e=e[i];s.s=sh[i]});
   c.crm=[{name:'Dynamo',shards:14,claim:80},{name:'CRM',shards:14,claim:20},{name:'Email marketing',shards:14,claim:30},{name:'Social media',shards:13,claim:20}];
   c.buy.shards=55;c.missions.forEach(m=>m.s=0);c.mini.days='';
   return c}},

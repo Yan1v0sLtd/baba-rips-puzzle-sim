@@ -226,6 +226,15 @@ const PRESETS={
   c.buy.shards=55;c.missions.forEach(m=>m.s=0);c.mini.days='';
   return c}},
  sheet:{name:'Sheet baseline',make:()=>DEF()},
+ rot3:{name:'7-day plan, 3 rotating Chases (4 a day finishes all)',make:()=>{const c=PRESETS.rules7.make();
+  // Dec 30 14:20 his targets: 3 setups, each 771 shards (30%); 4 missions a day for 7 days finishes all 2,569 shards; full Chase daily finishes in a bit over 3 days.
+  // First 4 missions give 368 shards (368 x 7 = 2,576) for $50 of wager in every setup; 8 missions each; last mission biggest. Rotation A B C A B C A.
+  const O='Open X Boxes',R='Reach X Box Tokens in Item Reveals',S='Spend X Box Tokens';
+  const SET={A:[[O,S,R,S,R,S,R,S],[5,10,15,20,54,90,126,180],[40,70,110,148,40,63,100,200]],
+   B:[[O,R,S,R,S,R,S,R],[5,10,15,20,56,84,140,280],[30,60,100,178,25,45,70,263]],
+   C:[[R,O,S,O,R,S,R,S],[5,10,15,20,53,77,98,122],[60,80,100,128,60,80,113,150]]};
+  c.chase.byDay=['A','B','C','A','B','C','A'].map(k=>{const [t,e,s2]=SET[k];return e.map((x,i)=>({t:t[i],e:x,s:s2[i]}))});
+  c.rewardPct=0.247;return c}},
  split30:{name:'Chase 30 / LiveOps 15 / Sales 15',make:()=>{const c=DEF();
   // earned-share targets for the average player: Chase 30%, LiveOps (CRM updates, fixed) 15%, Sales (purchases) 15%, missions + MiniGame 40%
   c.chase.steps.forEach((s,i)=>s.s=[2,4,8,12,35,81,116,344,459,920][i]);
@@ -373,7 +382,7 @@ const q=(a,p)=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y);return s
 /* ---------- state ---------- */
 let C,D,R,B=null;
 function valid(x){return x&&Array.isArray(x.puzzles)&&Array.isArray(x.crm)&&Array.isArray(x.missions)&&Array.isArray(x.bands)&&x.chase&&x.mini&&x.buy}
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))return Object.assign(DEF(),x,{v:8})}catch(e){}return PRESETS.rules7.make()}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))return Object.assign(DEF(),x,{v:8})}catch(e){}return PRESETS.rot3.make()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}}
 try{B=JSON.parse(localStorage.getItem(BKEY))}catch(e){B=null}
 function getP(path){return path.split('.').reduce((o,k)=>o?.[k],C)}

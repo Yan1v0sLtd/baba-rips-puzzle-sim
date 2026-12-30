@@ -62,6 +62,12 @@ table.eco th{white-space:normal;line-height:1.25;vertical-align:bottom}
 table.eco th.grp{text-align:center;color:var(--ink);font-size:12px;border-bottom:1px solid var(--ln);padding-bottom:2px}
 table.eco td.h{font-weight:600}
 table.eco td.pz{white-space:nowrap;font-size:13px}
+.daytabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.daytabs .dt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--pan);color:var(--ink);font:inherit;cursor:pointer;min-width:92px}
+.daytabs .dt span{font-size:12px;color:var(--mut)}
+.daytabs .dt.on{border-color:var(--ver);box-shadow:inset 0 0 0 1px var(--ver)}
+.daytabs .dt.off{opacity:.55}
+.daychk{font-size:13.5px;margin:0 0 8px}
 tr.sub td{color:var(--mut);border-bottom:0;font-size:13px}
 details.fold>summary::before,details.fold[open]>summary::before{content:none}
 td.c{color:var(--ink)}
@@ -227,7 +233,17 @@ function DEF(){return{v:8,rtp:90,rewardPct:10,rewardBase:'wager',buyback:90,ship
 
 /* ---------- design: everything calculated from the inputs ---------- */
 const prizeOf=p=>{const v=p.prize;return v===''||v==null||!isFinite(parseFloat(v))?null:Math.max(0,num(v))};
+let chaseDay=0;
+function normChase(C){const days=Math.max(1,Math.round(num(C.days)));const base=Array.isArray(C.chase.steps)&&C.chase.steps.length?C.chase.steps:[{t:'Spend X Box Tokens',e:10,s:10}];
+ if(!Array.isArray(C.chase.byDay))C.chase.byDay=[];
+ C.chase.byDay=C.chase.byDay.filter(x=>Array.isArray(x)&&x.length);
+ while(C.chase.byDay.length<days)C.chase.byDay.push(JSON.parse(JSON.stringify(C.chase.byDay.at(-1)||base)));
+ if(C.chase.byDay.length>days)C.chase.byDay.length=days;
+ if(chaseDay>=days)chaseDay=days-1}
+const stepsOf=key=>key==='chase'?C.chase.byDay[chaseDay]:C[key].steps;
+const pathOf=key=>key==='chase'?`chase.byDay.${chaseDay}`:`${key}.steps`;
 function design(C){
+ normChase(C);
  const rtp=Math.max(0,num(C.rtp))/100,bb=Math.min(1,Math.max(0,num(C.buyback??100)/100)),sh=Math.min(1,Math.max(0,num(C.shipShare??0)/100)),
   sc=num(C.shipValue)>0?Math.max(0,num(C.shipCost))/num(C.shipValue):0,payP=C.shipPays!=='baba',onWager=C.rewardBase!=='loss';
  const retP=rtp*((1-sh)*bb+sh*(1-(payP?sc:0))),edge=1-retP,cost=rtp*((1-sh)*bb+sh*(1+(payP?0:sc))),margin=1-cost,recycle=Math.max(0,1-rtp*(1-sh)*bb);
@@ -245,17 +261,18 @@ function design(C){
  const mis=C.missions.map(m=>Math.max(0,Math.round(num(m.s)))),misSum=sum(mis);
  const bandCum=C.bands.map((b,bi)=>{let c=0;return C.missions.map(m=>c+=Math.max(0,num(m.t[bi])))});
  const lad=steps=>{let ce=0,s2=0;return steps.map(x=>{const e=Math.max(0,num(x.e)),s=Math.max(0,Math.round(num(x.s)));ce+=e;s2+=s;return{e,s,ce,cs:s2}})};
- const chaseLad=lad(C.chase.steps),miniLad=lad(C.mini.steps);
+ const chaseLads=C.chase.byDay.map(lad),chaseLad=chaseLads[Math.min(chaseDay,chaseLads.length-1)],miniLad=lad(C.mini.steps);
  const dayset=s=>{const o=new Array(days).fill(false);list(s).forEach(x=>{const d=Math.round(x)-1;if(d>=0&&d<days)o[d]=true});return o};
  const chaseOn=dayset(C.chase.days),miniOn=dayset(C.mini.days);
  const nc=chaseOn.filter(Boolean).length,nm=miniOn.filter(Boolean).length;
  const offer=[...crm.map((c,i)=>({k:'crm'+i,n:c.name,v:c.s*days,how:`${fmt(c.s)} a day × ${days} days`})),
   {k:'missions',n:'Daily missions',v:misSum*days,how:`${fmt(C.missions.length)} missions, ${fmt(misSum)} a day × ${days} days`},
-  {k:'chase',n:'Chase',v:(chaseLad.at(-1)?.cs||0)*nc,how:`${fmt(chaseLad.length)} missions, ${fmt(chaseLad.at(-1)?.cs||0)} per run × ${nc} run${nc===1?'':'s'}`},
+  (()=>{const per=chaseLads.map(l=>l.at(-1)?.cs||0).filter((x,d)=>chaseOn[d]);const lo=per.length?Math.min(...per):0,hi=per.length?Math.max(...per):0;
+   return {k:'chase',n:'Chase',v:sum(per),how:`${nc} daily run${nc===1?'':'s'}, ${lo===hi?`${fmt(lo)} shards each`:`${fmt(lo)} to ${fmt(hi)} shards a run`}`}})(),
   {k:'mini',n:'MiniGame',v:(miniLad.at(-1)?.cs||0)*nm,how:`${fmt(miniLad.length)} steps, ${fmt(miniLad.at(-1)?.cs||0)} per run × ${nm} run${nm===1?'':'s'}`},
   {k:'buy',n:'Purchases',v:buyS*days,how:`${fmt(buyS)} a day × ${days} days`}];
  const offerT=sum(offer.map(o=>o.v));
- return{P,T:cg,V:cv,days,crm,buyS,mis,misSum,bandCum,chaseLad,miniLad,chaseOn,miniOn,edge,rp,k,sv,sps,offer,offerT,nc,nm,rtp,bb,sh,sc,payP,onWager,retP,margin,recycle};
+ return{P,T:cg,V:cv,days,crm,buyS,mis,misSum,bandCum,chaseLad,chaseLads,miniLad,chaseOn,miniOn,edge,rp,k,sv,sps,offer,offerT,nc,nm,rtp,bb,sh,sc,payP,onWager,retP,margin,recycle};
 }
 const SRC_COL={missions:'#2a9d8f',chase:'#e8400f',mini:'#e9a23b',buy:'#7b5ea7'},CRM_COL=['#4f7cac','#7397bf','#97b2d1','#b9cbe0','#5e6f82','#8291a3'];
 const colOf=k=>SRC_COL[k]||CRM_COL[(+k.slice(3)||0)%CRM_COL.length];
@@ -270,10 +287,10 @@ function simulate(C,D){
  const shares=C.bands.map(b=>Math.max(0,num(b.share))),shT=sum(shares)||1;
  const need=D.P.map(p=>p.cumS);
  const sig=Math.max(0,num(C.noise)),win=Math.max(1,Math.round(num(C.chase.win)));
- const chaseL=D.chaseOn.map(o=>o?D.chaseLad:null),miniL=D.miniOn.map(o=>o?D.miniLad:null);
+ const chaseL=D.chaseOn.map((o,d)=>o?D.chaseLads[d]:null),miniL=D.miniOn.map(o=>o?D.miniLad:null);
  const R={N,L,need,done:new Array(L).fill(0),cost:D.P.map(()=>[]),seg:C.bands.map(()=>({n:0,spend:0,shards:0,done:new Array(L).fill(0),src:Object.fromEntries(srcList().map(s=>[s[0],0]))})),
   src:Object.fromEntries(srcList().map(s=>[s[0],0])),turn:0,prizes:0,near:0,spends:[],shards:0,payers:0,chaseFull:0,
-  lad:{chase:{once:D.chaseLad.map(()=>0),runs:0},mini:{once:D.miniLad.map(()=>0),runs:0}},misOnce:D.mis.map(()=>0),misPlay:0,crmOnce:D.crm.map(()=>0)};
+  lad:{chase:{day:D.chaseLads.map(l=>l.map(()=>0)),runs:0},mini:{once:D.miniLad.map(()=>0),runs:0}},misOnce:D.mis.map(()=>0),misPlay:0,crmOnce:D.crm.map(()=>0)};
  for(let i=0;i<N;i++){
   let u=R0()*shT,si=0;while(si<shares.length-1&&u>shares[si]){u-=shares[si];si++}
   const B=C.bands[si],cum=D.bandCum[si],act=num(B.act)/100,buy=num(B.buy)/100;
@@ -281,7 +298,7 @@ function simulate(C,D){
   const sp=[],on=[];
   for(let d=0;d<days;d++){const a=R0()<act;on.push(a);sp.push(a?Math.max(0,typ*Math.exp(sig*gauss()-sig*sig/2)):0)}
   const dsh=new Array(days).fill(0);let chaseDoneDay=Infinity;
-  const oL={chase:D.chaseLad.map(()=>false),mini:D.miniLad.map(()=>false)},oM=D.mis.map(()=>false),oC=D.crm.map(()=>false);
+  const oL={mini:D.miniLad.map(()=>false)},oM=D.mis.map(()=>false),oC=D.crm.map(()=>false);
   const add=(d,k,x)=>{if(x>0){dsh[d]+=x;R.src[k]+=x;R.seg[si].src[k]+=x}};
   for(let d=0;d<days;d++){
    if(on[d]){
@@ -295,12 +312,12 @@ function simulate(C,D){
     if(isMini&&C.mini.gate&&!(chaseDoneDay<=d))continue;
     const end=Math.min(days-1,d+win-1);let w=0;for(let k=d;k<=end;k++)w+=sp[k];
     R.lad[key].runs++;
-    let got=0,all=true;for(let j=0;j<lad.length;j++){const s=lad[j];if(w>0&&w>=s.ce-1e-9){got=s.cs;oL[key][j]=true}else{all=false;break}}
+    let got=0,all=true;for(let j=0;j<lad.length;j++){const s=lad[j];if(w>0&&w>=s.ce-1e-9){got=s.cs;if(isMini)oL.mini[j]=true;else R.lad.chase.day[d][j]++}else{all=false;break}}
     add(end,key,got);if(!isMini&&all&&w>0)chaseDoneDay=Math.min(chaseDoneDay,end);
    }
   }
   if(chaseDoneDay<Infinity)R.chaseFull++;
-  for(const key of ['chase','mini'])oL[key].forEach((x,j)=>{if(x)R.lad[key].once[j]++});
+  oL.mini.forEach((x,j)=>{if(x)R.lad.mini.once[j]++});
   oM.forEach((x,k)=>{if(x)R.misOnce[k]++});oC.forEach((x,ci)=>{if(x)R.crmOnce[ci]++});
   let cs=0,cp=0,lvl=0;const seg=R.seg[si];
   for(let d=0;d<days;d++){
@@ -408,11 +425,11 @@ function rPz(){
 function ladder(key,typed){
  const g=(t,n)=>`<th colspan="${n}" class="grp">${t}</th>`;
  return `<div class="scroll"><table class="eco"><thead><tr><th></th>${typed?'<th></th>':''}${g('Set up',2)}${g('Player, to reach the step',3)}${g('Shards',3)}${g(`Puzzles done (${key==='chase'?'Chase':'MiniGame'} shards only)`,2)}${g('Players (estimate)',2)}<th></th></tr>
- <tr><th>Step</th>${typed?'<th>Mission type</th>':''}<th>Wager ($)</th><th>Shards</th><th>Wager</th><th>Purchase</th><th>Loss</th><th>Cum. shards</th><th>Per $1</th><th>$ value</th><th>In one run</th><th data-o="${key}.runsH">Every run</th><th>Clear it</th><th>Lost here</th><th></th></tr></thead><tbody>`+
- C[key].steps.map((s,k)=>`<tr><td>${k+1}</td>${typed?ic(`${key}.steps.${k}.t`,{type:'text',cls:'t',label:`Step ${k+1} type`}):''}${ic(`${key}.steps.${k}.e`,{label:`Step ${k+1} wager`})}${ic(`${key}.steps.${k}.s`,{label:`Step ${k+1} shards`})}${oc(`${key}.${k}.ce`)}${oc(`${key}.${k}.buy`)}${oc(`${key}.${k}.ls`)}${oc(`${key}.${k}.cs`)}${oc(`${key}.${k}.eff`)}${oc(`${key}.${k}.v`)}${oc(`${key}.${k}.pz1`,'c pz')}${oc(`${key}.${k}.pzn`,'c pz')}<td class="h" data-r="${key}.${k}.on"></td><td data-r="${key}.${k}.dr"></td><td>${C[key].steps.length>1?xb(`delStep.${key}.${k}`,`Remove step ${k+1}`):''}</td></tr>`).join('')+
+ <tr><th>Step</th>${typed?'<th>Mission type</th>':''}<th>Wager ($)</th><th>Shards</th><th>Wager</th><th>Purchase</th><th>Loss</th><th>Cum. shards</th><th>Per $1</th><th>$ value</th><th>In one run</th><th data-o="${key}.runsH">Every run</th><th>${key==='chase'?'Clear it this day':'Clear it'}</th><th>Lost here</th><th></th></tr></thead><tbody>`+
+ stepsOf(key).map((s,k)=>`<tr><td>${k+1}</td>${typed?ic(`${pathOf(key)}.${k}.t`,{type:'text',cls:'t',label:`Step ${k+1} type`}):''}${ic(`${pathOf(key)}.${k}.e`,{label:`Step ${k+1} wager`})}${ic(`${pathOf(key)}.${k}.s`,{label:`Step ${k+1} shards`})}${oc(`${key}.${k}.ce`)}${oc(`${key}.${k}.buy`)}${oc(`${key}.${k}.ls`)}${oc(`${key}.${k}.cs`)}${oc(`${key}.${k}.eff`)}${oc(`${key}.${k}.v`)}${oc(`${key}.${k}.pz1`,'c pz')}${oc(`${key}.${k}.pzn`,'c pz')}<td class="h" data-r="${key}.${k}.on"></td><td data-r="${key}.${k}.dr"></td><td>${stepsOf(key).length>1?xb(`delStep.${key}.${k}`,`Remove step ${k+1}`):''}</td></tr>`).join('')+
  `<tr class="tot"><td>Total</td>${typed?'<td></td>':''}${oc(`${key}.te`,'')}${oc(`${key}.ts`,'')}${oc(`${key}.te2`,'')}${oc(`${key}.tbuy`,'')}${oc(`${key}.tls`,'')}${oc(`${key}.ts2`,'')}${oc(`${key}.teff`,'')}${oc(`${key}.tv`,'')}<td></td><td></td><td data-r="${key}.runs" colspan="2"></td><td></td></tr></tbody></table></div>
- <div class="row">${bt(`addStep.${key}`,'+ Add a step')}</div>
- <p class="note" data-o="ecoNote"></p>`;
+ <div class="row">${bt(`addStep.${key}`,'+ Add a step')}${key==='chase'&&C.chase.byDay.length>1?bt('copyDay',`Copy day ${chaseDay+1} to all days`):''}</div>
+ <p class="note" data-o="${key}.note"></p>`;
 }
 const FOLDKEY='baba-rips-fold';let FOLD={};try{FOLD=JSON.parse(localStorage.getItem(FOLDKEY))||{}}catch(e){}
 const fold=(id,title,sub,sums,body)=>`<details class="card fold" data-fold="${id}"${FOLD[id]===false?'':' open'}><summary><span class="ft">${title}${sub?` <small>${sub}</small>`:''}</span>${sums.map(k=>`<p class="srcsum" data-src="${k}"></p>`).join('')}</summary><div class="fb">${body}</div></details>`;
@@ -438,7 +455,10 @@ function rSrc(){
   <tr class="sub"><td>Player loss per day</td><td></td><td></td>${C.bands.map((b,bi)=>oc(`mis.l${bi}`,'')).join('')}<td></td><td></td></tr></tbody></table></div>
   <div class="row">${bt('addMis','+ Add a mission')}<span class="note" style="margin:0">Missions clear in order once that day's wager reaches the running total. Purchase and loss are for a player who clears every mission that day, before any puzzle prize. Players who clear it is the share of simulated players who clear it on at least one day (an estimate).</span></div>`)+
  `</div>`+
- fold('chase','Chase','',['chase'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','chase.days',{type:'text'})}${fld('Open for (days)','chase.win',{a:1})}</div>${ladder('chase',true)}`)+
+ fold('chase','Chase','',['chase'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','chase.days',{type:'text'})}${fld('Open for (days)','chase.win',{a:1})}</div>
+  <div class="daytabs" role="tablist" aria-label="Chase day">${C.chase.byDay.map((l,d)=>`<button role="tab" aria-selected="${d===chaseDay}" class="dt${d===chaseDay?' on':''}${D.chaseOn[d]?'':' off'}" data-act="chDay.${d}"><b>Day ${d+1}</b><span data-o="chd${d}"></span></button>`).join('')}</div>
+  <p class="daychk" data-o="chdChk"></p>
+  ${ladder('chase',true)}`)+
  fold('mini','MiniGame','',['mini'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','mini.days',{type:'text'})}<label>Only after a full Chase<span class="out" style="justify-content:flex-start">${inp('mini.gate',{type:'check',label:'Only after a full Chase'})}</span></label></div>${ladder('mini',false)}`);
  fillMix();
 }
@@ -460,8 +480,10 @@ document.addEventListener('change',e=>{if(e.target?.id!=='cfgFile')return;const 
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('details.fold'))return;FOLD[d.dataset.fold]=d.open;try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(x){}},true);
 
 function fillSup(){fillMix();fillReach()}
-function fillReach(){if(!R||!R.lad||R.seg.length!==C.bands.length||R.lad.chase.once.length!==C.chase.steps.length||R.lad.mini.once.length!==C.mini.steps.length||R.misOnce.length!==C.missions.length||R.crmOnce.length!==C.crm.length)return;const N=R.N,set=(k,v)=>{const el=$(`[data-r="${k}"]`);if(el&&el.textContent!==v)el.textContent=v};
- for(const key of ['chase','mini']){const o=R.lad[key].once;o.forEach((x,j)=>{set(`${key}.${j}.on`,pct(x/N,1));const prev=j?o[j-1]:N;set(`${key}.${j}.dr`,prev>0?(1-x/prev<0.005?'0%':'−'+pct(1-x/prev,0)):'')});
+function fillReach(){if(!R||!R.lad||!R.lad.chase.day||R.seg.length!==C.bands.length||R.lad.chase.day.length!==C.chase.byDay.length||(R.lad.chase.day[chaseDay]||[]).length!==C.chase.byDay[chaseDay].length||R.lad.mini.once.length!==C.mini.steps.length||R.misOnce.length!==C.missions.length||R.crmOnce.length!==C.crm.length)return;const N=R.N,set=(k,v)=>{const el=$(`[data-r="${k}"]`);if(el&&el.textContent!==v)el.textContent=v};
+ {const o=R.lad.chase.day[chaseDay];o.forEach((x,j)=>{set(`chase.${j}.on`,D.chaseOn[chaseDay]?pct(x/N,1):'');const prev=j?o[j-1]:N;set(`chase.${j}.dr`,D.chaseOn[chaseDay]&&prev>0?(1-x/prev<0.005?'0%':'−'+pct(1-x/prev,0)):'')});
+  set('chase.runs',D.chaseOn[chaseDay]?`${pct((o.at(-1)||0)/N,1)} clear the last step this day; ${pct(R.chaseFull/N,1)} clear a full Chase on some day`:'')}
+ for(const key of ['mini']){const o=R.lad[key].once;o.forEach((x,j)=>{set(`${key}.${j}.on`,pct(x/N,1));const prev=j?o[j-1]:N;set(`${key}.${j}.dr`,prev>0?(1-x/prev<0.005?'0%':'−'+pct(1-x/prev,0)):'')});
   const runs=R.lad[key].runs,full=o.length?o.at(-1):0;set(`${key}.runs`,runs?`${pct(full/N,1)} clear the last step`:'')}
  R.misOnce.forEach((x,k)=>set(`mis${k}.on`,pct(x/N,1)));R.crmOnce.forEach((x,ci)=>set(`crm${ci}.on`,pct(x/N,1)));
  {let b=0;C.bands.forEach((B2,si)=>{const sg=R.seg[si];if(sg&&sg.n)b+=sg.n*(1-Math.pow(1-num(B2.buy)/100*num(B2.act)/100,D.days))});set('buy.on',D.buyS>0?pct(b/N,1):'')}}
@@ -569,9 +591,15 @@ function outputs(){
  D.mis.forEach((s,k)=>O[`mis${k}.v`]=usd(s*D.sv));O['mis.s']=fmt(D.misSum);O['mis.v']=usd(D.misSum*D.sv);
  D.bandCum.forEach((c,bi)=>O[`mis.c${bi}`]=usd0(c.at(-1)||0));
  const pzAt=x=>{const L2=D.P.length;let k=0;while(k<L2&&x>=D.P[k].cumS-1e-9)k++;if(k>=L2)return `all ${L2} done`;const base=k?D.P[k-1].cumS:0,f=(x-base)/D.P[k].S;return `${k} done${f>0?` + ${pct(f,0)} of P${k+1}`:''}`};
- for(const [key,L] of [['chase',D.chaseLad],['mini',D.miniLad]]){const runs=key==='chase'?D.nc:D.nm;O[`${key}.runsH`]=`Every run (${runs})`;L.forEach((s,k)=>{O[`${key}.${k}.pz1`]=pzAt(s.cs);O[`${key}.${k}.pzn`]=`${fmt(s.cs*runs)} · ${pzAt(s.cs*runs)}`;O[`${key}.${k}.ce`]=usd0(s.ce);O[`${key}.${k}.cs`]=fmt(s.cs);O[`${key}.${k}.buy`]=usd0(s.ce*D.recycle);O[`${key}.${k}.ls`]=usd(s.ce*D.edge);O[`${key}.${k}.eff`]=s.e>0?fmt(s.s/s.e,2):(s.s>0?'free':'0');O[`${key}.${k}.v`]=usd(s.cs*D.sv)});
+ const tgt=D.T*0.3;
+ D.chaseLads.forEach((l,d)=>{const t=l.at(-1)?.cs||0;O[`chd${d}`]=D.chaseOn[d]?`${fmt(t)} · ${pct(D.T>0?t/D.T:NaN,1)}`:'off'});
+ {const l=D.chaseLad,t=l.at(-1)?.cs||0,f=D.T>0?t/D.T:NaN,on=D.chaseOn[chaseDay];O.chdChk=!on?`The Chase doesn't run on day ${chaseDay+1} (see Runs on days), so this ladder is not used.`:`Day ${chaseDay+1} gives ${fmt(t)} shards for $${fmt(l.at(-1)?.ce||0)} of wager: ${pct(f,1)} of the ${fmt(D.T)} shards needed to finish all puzzles. ${Math.abs(t-tgt)<=D.T*0.005?'On the 30% target.':`The 30% target is ${fmt(Math.round(tgt))} shards, so this day is ${t>tgt?fmt(t-Math.round(tgt))+' over':fmt(Math.round(tgt)-t)+' under'}.`}`}
+ const cumUpTo=k=>{let x=0;for(let d=0;d<=chaseDay;d++){if(!D.chaseOn[d])continue;const l=D.chaseLads[d];x+=l[Math.min(k,l.length-1)]?.cs||0}return x};
+ for(const [key,L] of [['chase',D.chaseLad],['mini',D.miniLad]]){const runs=key==='chase'?D.nc:D.nm;O[`${key}.runsH`]=key==='chase'?`By end of day ${chaseDay+1}`:`Every run (${runs})`;L.forEach((s,k)=>{O[`${key}.${k}.pz1`]=pzAt(s.cs);const tot=key==='chase'?cumUpTo(k):s.cs*runs;O[`${key}.${k}.pzn`]=`${fmt(tot)} · ${pzAt(tot)}`;O[`${key}.${k}.ce`]=usd0(s.ce);O[`${key}.${k}.cs`]=fmt(s.cs);O[`${key}.${k}.buy`]=usd0(s.ce*D.recycle);O[`${key}.${k}.ls`]=usd(s.ce*D.edge);O[`${key}.${k}.eff`]=s.e>0?fmt(s.s/s.e,2):(s.s>0?'free':'0');O[`${key}.${k}.v`]=usd(s.cs*D.sv)});
   const z=L.at(-1)||{ce:0,cs:0};O[`${key}.te`]=usd0(z.ce);O[`${key}.ts`]=fmt(z.cs);O[`${key}.te2`]=usd0(z.ce);O[`${key}.tbuy`]=usd0(z.ce*D.recycle);O[`${key}.tls`]=usd(z.ce*D.edge);O[`${key}.ts2`]=fmt(z.cs);O[`${key}.teff`]=z.ce>0?fmt(z.cs/z.ce,2):'';O[`${key}.tv`]=usd(z.cs*D.sv)}
- O.ecoNote=`Player columns add up the wager from step 1 to that step in one run. Purchase is the money a player buys to wager that much after buyback (${pct(D.recycle,1)} of wager). Loss is the expected player loss on that wager (${pct(D.edge,1)} of wager), before any puzzle prize. Per $1 is the shards the step gives for each $1 of its own wager. $ value is what those shards are worth in puzzle prizes. Puzzles done counts only this ladder's shards: In one run is a player who clears up to that step once; Every run is a player who clears up to it on every run of the event (shards over the event, then puzzles). P2 means puzzle 2. Players are estimates from the Data wager bands and the assumed player mix on the Players tab: the share of simulated players who clear the step at least once in the event, and the share of players at the step before who never clear this one.`;
+ const noteBase=`Player columns add up the wager from step 1 to that step in one run. Purchase is the money a player buys to wager that much after buyback (${pct(D.recycle,1)} of wager). Loss is the expected player loss on that wager (${pct(D.edge,1)} of wager), before any puzzle prize. Per $1 is the shards the step gives for each $1 of its own wager. $ value is what those shards are worth in puzzle prizes. Puzzles done counts only this ladder's shards. In one run is a player who clears up to that step once. P2 means puzzle 2. Players are estimates from the Data wager bands and the assumed player mix on the Players tab: the share of simulated players who clear the step at least once in the event, and the share of players at the step before who never clear this one.`;
+ O['chase.note']=noteBase+` By end of day is a player who clears up to the same step number on every Chase day so far (shards so far, then puzzles). Clear it this day counts players who clear the step on this day's run.`;
+ O['mini.note']=noteBase+` Every run is a player who clears up to that step on every run of the event.`;
  D.bandCum.forEach((c,bi)=>{const w=c.at(-1)||0;O[`mis.b${bi}`]=usd0(w*D.recycle);O[`mis.l${bi}`]=usd(w*D.edge)});
  return O;
 }
@@ -599,8 +627,10 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');i
  else if(a==='delBand'){const k=+x;if(C.bands.length>1){C.bands.splice(k,1);C.missions.forEach(m=>m.t.splice(k,1));if(mixBand>=C.bands.length)mixBand=-1;tidy()}}
  else if(a==='addMis'){const l=C.missions.at(-1);C.missions.push(l?{s:l.s,t:[...l.t]}:{s:1,t:C.bands.map(()=>10)});tidy()}
  else if(a==='delMis'){C.missions.splice(+x,1);tidy()}
- else if(a==='addStep'){const st=C[x].steps,l=st.at(-1)||{e:10,s:10};st.push(x==='chase'?{t:l.t||'Spend X Box Tokens',e:l.e,s:l.s}:{e:l.e,s:l.s});tidy()}
- else if(a==='delStep'){const st=C[x].steps;if(st.length>1){st.splice(+y,1);tidy()}}
+ else if(a==='chDay'){chaseDay=+x;D=design(C);rSrc();update()}
+ else if(a==='copyDay'){const src=JSON.stringify(C.chase.byDay[chaseDay]);C.chase.byDay=C.chase.byDay.map(()=>JSON.parse(src));tidy()}
+ else if(a==='addStep'){const st=stepsOf(x),l=st.at(-1)||{e:10,s:10};st.push(x==='chase'?{t:l.t||'Spend X Box Tokens',e:l.e,s:l.s}:{e:l.e,s:l.s});tidy()}
+ else if(a==='delStep'){const st=stepsOf(x);if(st.length>1){st.splice(+y,1);tidy()}}
  else if(a==='sizePz'){let prev=0;const sh=num(C.share)/100;
   C.puzzles.forEach((p,i)=>{const b=C.bands[i]||C.bands.at(-1),cum=num(b.roof)*D.days*sh,spendT=Math.max(0,cum-prev);prev=cum;
    const target=D.sps>0?Math.round(spendT/D.sps):0,w=p.shards.map(num),ws=sum(w)||1;

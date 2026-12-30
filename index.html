@@ -61,6 +61,7 @@ td input.t{max-width:260px;min-width:190px;text-align:left;margin-left:0}
 table.eco th{white-space:normal;line-height:1.25;vertical-align:bottom}
 table.eco th.grp{text-align:center;color:var(--ink);font-size:12px;border-bottom:1px solid var(--ln);padding-bottom:2px}
 table.eco td.h{font-weight:600}
+table.eco td.pz{white-space:nowrap;font-size:13px}
 tr.sub td{color:var(--mut);border-bottom:0;font-size:13px}
 details.fold>summary::before,details.fold[open]>summary::before{content:none}
 td.c{color:var(--ink)}
@@ -406,10 +407,10 @@ function rPz(){
 /* ---------- Sources tab ---------- */
 function ladder(key,typed){
  const g=(t,n)=>`<th colspan="${n}" class="grp">${t}</th>`;
- return `<div class="scroll"><table class="eco"><thead><tr><th></th>${typed?'<th></th>':''}${g('Set up',2)}${g('Player, to reach the step',3)}${g('Shards',3)}${g('Players (estimate)',2)}<th></th></tr>
- <tr><th>Step</th>${typed?'<th>Mission type</th>':''}<th>Wager ($)</th><th>Shards</th><th>Wager</th><th>Purchase</th><th>Loss</th><th>Total</th><th>Per $1</th><th>$ value</th><th>Clear it</th><th>Lost here</th><th></th></tr></thead><tbody>`+
- C[key].steps.map((s,k)=>`<tr><td>${k+1}</td>${typed?ic(`${key}.steps.${k}.t`,{type:'text',cls:'t',label:`Step ${k+1} type`}):''}${ic(`${key}.steps.${k}.e`,{label:`Step ${k+1} wager`})}${ic(`${key}.steps.${k}.s`,{label:`Step ${k+1} shards`})}${oc(`${key}.${k}.ce`)}${oc(`${key}.${k}.buy`)}${oc(`${key}.${k}.ls`)}${oc(`${key}.${k}.cs`)}${oc(`${key}.${k}.eff`)}${oc(`${key}.${k}.v`)}<td class="h" data-r="${key}.${k}.on"></td><td data-r="${key}.${k}.dr"></td><td>${C[key].steps.length>1?xb(`delStep.${key}.${k}`,`Remove step ${k+1}`):''}</td></tr>`).join('')+
- `<tr class="tot"><td>Total</td>${typed?'<td></td>':''}${oc(`${key}.te`,'')}${oc(`${key}.ts`,'')}${oc(`${key}.te2`,'')}${oc(`${key}.tbuy`,'')}${oc(`${key}.tls`,'')}${oc(`${key}.ts2`,'')}${oc(`${key}.teff`,'')}${oc(`${key}.tv`,'')}<td data-r="${key}.runs" colspan="2"></td><td></td></tr></tbody></table></div>
+ return `<div class="scroll"><table class="eco"><thead><tr><th></th>${typed?'<th></th>':''}${g('Set up',2)}${g('Player, to reach the step',3)}${g('Shards',3)}${g(`Puzzles done (${key==='chase'?'Chase':'MiniGame'} shards only)`,2)}${g('Players (estimate)',2)}<th></th></tr>
+ <tr><th>Step</th>${typed?'<th>Mission type</th>':''}<th>Wager ($)</th><th>Shards</th><th>Wager</th><th>Purchase</th><th>Loss</th><th>Cum. shards</th><th>Per $1</th><th>$ value</th><th>In one run</th><th data-o="${key}.runsH">Every run</th><th>Clear it</th><th>Lost here</th><th></th></tr></thead><tbody>`+
+ C[key].steps.map((s,k)=>`<tr><td>${k+1}</td>${typed?ic(`${key}.steps.${k}.t`,{type:'text',cls:'t',label:`Step ${k+1} type`}):''}${ic(`${key}.steps.${k}.e`,{label:`Step ${k+1} wager`})}${ic(`${key}.steps.${k}.s`,{label:`Step ${k+1} shards`})}${oc(`${key}.${k}.ce`)}${oc(`${key}.${k}.buy`)}${oc(`${key}.${k}.ls`)}${oc(`${key}.${k}.cs`)}${oc(`${key}.${k}.eff`)}${oc(`${key}.${k}.v`)}${oc(`${key}.${k}.pz1`,'c pz')}${oc(`${key}.${k}.pzn`,'c pz')}<td class="h" data-r="${key}.${k}.on"></td><td data-r="${key}.${k}.dr"></td><td>${C[key].steps.length>1?xb(`delStep.${key}.${k}`,`Remove step ${k+1}`):''}</td></tr>`).join('')+
+ `<tr class="tot"><td>Total</td>${typed?'<td></td>':''}${oc(`${key}.te`,'')}${oc(`${key}.ts`,'')}${oc(`${key}.te2`,'')}${oc(`${key}.tbuy`,'')}${oc(`${key}.tls`,'')}${oc(`${key}.ts2`,'')}${oc(`${key}.teff`,'')}${oc(`${key}.tv`,'')}<td></td><td></td><td data-r="${key}.runs" colspan="2"></td><td></td></tr></tbody></table></div>
  <div class="row">${bt(`addStep.${key}`,'+ Add a step')}</div>
  <p class="note" data-o="ecoNote"></p>`;
 }
@@ -567,9 +568,10 @@ function outputs(){
  D.crm.forEach((c,i)=>O[`crm${i}.v`]=usd(c.s*D.sv));O['buy.v']=usd(D.buyS*D.sv);
  D.mis.forEach((s,k)=>O[`mis${k}.v`]=usd(s*D.sv));O['mis.s']=fmt(D.misSum);O['mis.v']=usd(D.misSum*D.sv);
  D.bandCum.forEach((c,bi)=>O[`mis.c${bi}`]=usd0(c.at(-1)||0));
- for(const [key,L] of [['chase',D.chaseLad],['mini',D.miniLad]]){L.forEach((s,k)=>{O[`${key}.${k}.ce`]=usd0(s.ce);O[`${key}.${k}.cs`]=fmt(s.cs);O[`${key}.${k}.buy`]=usd0(s.ce*D.recycle);O[`${key}.${k}.ls`]=usd(s.ce*D.edge);O[`${key}.${k}.eff`]=s.e>0?fmt(s.s/s.e,2):(s.s>0?'free':'0');O[`${key}.${k}.v`]=usd(s.cs*D.sv)});
+ const pzAt=x=>{const L2=D.P.length;let k=0;while(k<L2&&x>=D.P[k].cumS-1e-9)k++;if(k>=L2)return `all ${L2} done`;const base=k?D.P[k-1].cumS:0,f=(x-base)/D.P[k].S;return `${k} done${f>0?` + ${pct(f,0)} of P${k+1}`:''}`};
+ for(const [key,L] of [['chase',D.chaseLad],['mini',D.miniLad]]){const runs=key==='chase'?D.nc:D.nm;O[`${key}.runsH`]=`Every run (${runs})`;L.forEach((s,k)=>{O[`${key}.${k}.pz1`]=pzAt(s.cs);O[`${key}.${k}.pzn`]=`${fmt(s.cs*runs)} · ${pzAt(s.cs*runs)}`;O[`${key}.${k}.ce`]=usd0(s.ce);O[`${key}.${k}.cs`]=fmt(s.cs);O[`${key}.${k}.buy`]=usd0(s.ce*D.recycle);O[`${key}.${k}.ls`]=usd(s.ce*D.edge);O[`${key}.${k}.eff`]=s.e>0?fmt(s.s/s.e,2):(s.s>0?'free':'0');O[`${key}.${k}.v`]=usd(s.cs*D.sv)});
   const z=L.at(-1)||{ce:0,cs:0};O[`${key}.te`]=usd0(z.ce);O[`${key}.ts`]=fmt(z.cs);O[`${key}.te2`]=usd0(z.ce);O[`${key}.tbuy`]=usd0(z.ce*D.recycle);O[`${key}.tls`]=usd(z.ce*D.edge);O[`${key}.ts2`]=fmt(z.cs);O[`${key}.teff`]=z.ce>0?fmt(z.cs/z.ce,2):'';O[`${key}.tv`]=usd(z.cs*D.sv)}
- O.ecoNote=`Player columns add up the wager from step 1 to that step in one run. Purchase is the money a player buys to wager that much after buyback (${pct(D.recycle,1)} of wager). Loss is the expected player loss on that wager (${pct(D.edge,1)} of wager), before any puzzle prize. Per $1 is the shards the step gives for each $1 of its own wager. $ value is what those shards are worth in puzzle prizes. Players are estimates from the Data wager bands and the assumed player mix on the Players tab: the share of simulated players who clear the step at least once in the event, and the share of players at the step before who never clear this one.`;
+ O.ecoNote=`Player columns add up the wager from step 1 to that step in one run. Purchase is the money a player buys to wager that much after buyback (${pct(D.recycle,1)} of wager). Loss is the expected player loss on that wager (${pct(D.edge,1)} of wager), before any puzzle prize. Per $1 is the shards the step gives for each $1 of its own wager. $ value is what those shards are worth in puzzle prizes. Puzzles done counts only this ladder's shards: In one run is a player who clears up to that step once; Every run is a player who clears up to it on every run of the event (shards over the event, then puzzles). P2 means puzzle 2. Players are estimates from the Data wager bands and the assumed player mix on the Players tab: the share of simulated players who clear the step at least once in the event, and the share of players at the step before who never clear this one.`;
  D.bandCum.forEach((c,bi)=>{const w=c.at(-1)||0;O[`mis.b${bi}`]=usd0(w*D.recycle);O[`mis.l${bi}`]=usd(w*D.edge)});
  return O;
 }

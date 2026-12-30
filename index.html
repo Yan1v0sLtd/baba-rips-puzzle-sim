@@ -84,7 +84,9 @@ table.hm td{text-align:center;padding:6px 2px;border:0;border-radius:6px;line-he
 table.hm td b{display:block;font-size:14px}
 table.hm td small{display:block;font-size:11px;font-weight:600;color:var(--ink);opacity:.85}
 table.hm td em{display:block;font-style:normal;font-size:9.5px;font-weight:700;margin-top:2px}
-table.hm td.co{outline:2px solid var(--ink);outline-offset:-2px}
+table.hm tr.hmsep th,table.hm tr.hmsep td{border-top:2px solid var(--ln);padding-top:8px}
+table.hm td.hmx{font-size:12.5px;font-weight:600;background:var(--pan)}
+table.hm .pzt{display:inline-block;border:2px solid;border-radius:5px;padding:0 4px;font-size:11.5px;margin:1px}
 tr.sub td{color:var(--mut);border-bottom:0;font-size:13px}
 details.fold>summary::before,details.fold[open]>summary::before{content:none}
 td.c{color:var(--ink)}
@@ -489,7 +491,7 @@ function rSrc(){
   <div class="daytabs" role="tablist" aria-label="Chase day">${C.chase.byDay.map((l,d)=>`<button role="tab" aria-selected="${d===chaseDay}" class="dt${d===chaseDay?' on':''}${D.chaseOn[d]?'':' off'}" data-act="chDay.${d}"><b>Day ${d+1}</b><span data-o="chd${d}"></span></button>`).join('')}</div>
   <p class="daychk" data-o="chdChk"></p>
   <div class="week"><h4>The week at a glance <small>all 7 Chase days with every other source; updates as you edit</small></h4>
-   <div class="wkgrid"><figure><figcaption>Players who have finished each puzzle, by end of day (estimate). Small figures show the rise that day.</figcaption><div id="wkFin" class="wkc scroll"></div><p class="wkpath" id="wkPath"></p></figure>
+   <div class="wkgrid"><figure><figcaption>Share of all players who have finished each puzzle, by end of day (estimate). Small figures show the rise that day. The last two rows: how many players clear the full Chase each day, and the day a player who clears every Chase (and nothing else) finishes each puzzle.</figcaption><div id="wkFin" class="wkc scroll"></div><p class="wkpath" id="wkPath"></p></figure>
    <figure><figcaption>Chase each day: reach the puzzle 1 mission, and clear the full Chase (estimate)</figcaption><div id="wkChase" class="wkc"></div></figure></div>
    <div class="scroll"><table class="eco" id="wkMoney"></table></div>
    <p class="note">Estimates come from the Data wager bands and the guessed player mix and play rates on the Players tab. The Chase-only line needs no guess: it is a player who clears every mission of every Chase day and earns nothing else.</p></div>
@@ -527,10 +529,13 @@ function fillWeek(){const box=$('#wkFin');if(!box||!R||!R.wk||R.wk.wager.length!
  let g=`<table class="hm"><thead><tr><th>By end of</th>${Array.from({length:days},(_,d)=>`<th${D.chaseOn[d]?'':' class="off"'}>Day ${d+1}</th>`).join('')}</tr></thead><tbody>`;
  cum.forEach((a,k)=>{const col=PZ_COL[k%PZ_COL.length];
   g+=`<tr><th><i style="background:${col}"></i>${esc(C.puzzles[k].name)}</th>`+a.map((v,d)=>{const prev=d?a[d-1]:0,inc=v-prev,co=cOnly[k]===d;
-   return `<td style="background:color-mix(in srgb,${col} ${shade(v)}%,transparent)"${co?' class="co"':''} title="${esc(C.puzzles[k].name)}, end of day ${d+1}: ${pct(v,1)} of players have finished it (+${pct(inc,1)} that day)${co?'. A Chase-only player finishes it this day.':''}"><b>${v>=0.0995?pct(v,0):pct(v,1)}</b>${d&&inc>=0.0005?`<small>+${inc>=0.0995?pct(inc,0):pct(inc,1)}</small>`:''}${co?'<em>Chase only</em>':''}</td>`}).join('')+`</tr>`});
+   return `<td style="background:color-mix(in srgb,${col} ${shade(v)}%,transparent)" title="${esc(C.puzzles[k].name)}, end of day ${d+1}: ${pct(v,1)} of all players have finished it (+${pct(inc,1)} that day)"><b>${v>=0.0995?pct(v,0):pct(v,1)}</b>${d&&inc>=0.0005?`<small>+${inc>=0.0995?pct(inc,0):pct(inc,1)}</small>`:''}</td>`}).join('')+`</tr>`});
+ const fullC=R.lad.chase.day.map(a=>(a.at(-1)||0)/N);
+ g+=`<tr class="hmsep"><th>Clear the full Chase that day</th>${fullC.map((v,d)=>`<td class="hmx">${D.chaseOn[d]?(v>=0.0995?pct(v,0):pct(v,1)):'off'}</td>`).join('')}</tr>`;
+ g+=`<tr class="hmsep2"><th>Full-Chase player finishes</th>${Array.from({length:days},(_,d)=>{const ks=path.filter(p2=>p2[1]===d).map(p2=>p2[0]);return `<td class="hmx" title="A player who clears every mission of every Chase day, with no other shards">${ks.length?ks.map(k=>`<span class="pzt" style="border-color:${PZ_COL[k%PZ_COL.length]}">P${k+1}</span>`).join(' '):''}</td>`}).join('')}</tr>`;
  g+=`</tbody></table>`;
  box.innerHTML=g;
- $('#wkPath').innerHTML=`<b>Chase only</b> (clears every mission each day, nothing else): `+(path.length?path.map(([k,d])=>`${esc(C.puzzles[k].name)} on day ${d+1}`).join(' · '):'finishes no puzzle')+(lvl<L?` · ${esc(C.puzzles[lvl].name)} not reached`:'')+'.';
+ $('#wkPath').innerHTML=`<b>Full-Chase player</b> (clears every mission each day, no other shards): `+(path.length?path.map(([k,d])=>`${esc(C.puzzles[k].name)} on day ${d+1}`).join(' · '):'finishes no puzzle')+(lvl<L?` · ${esc(C.puzzles[lvl].name)} not reached`:'')+'.';
  // chase per day bars
  const cw=$('#wkChase');const pz1=R.wk.pz1.map(x2=>x2/N),full=R.lad.chase.day.map(a=>(a.at(-1)||0)/N),mx=Math.max(.05,...pz1,...full);
  const bw=(W-pl-pr)/days,yy=v=>pt+(1-v/mx)*(H-pt-pb);

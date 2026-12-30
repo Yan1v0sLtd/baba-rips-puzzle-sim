@@ -186,9 +186,19 @@ const PRESETS={
   // Dec 29: steps 5 and 6 lowered to $10 and $25 (cum $20, $45) so lowest-band players reach them; the $40 moved to step 10 to keep the $610 total,
   // Chase every day for all players worth 30% of puzzle shards (771) with most on the last mission, full Chase at $610 (top band roof),
   // LiveOps 15% (385) and Sales 15% (385) over 7 days, missions and MiniGame off
-  c.rtp=90;c.rewardPct=0.56;c.rewardBase='wager';c.days=7;
+  c.rtp=90;c.rewardPct=0.515;c.rewardBase='wager';c.days=7;
   c.chase.days='1, 2, 3, 4, 5, 6, 7';c.chase.win=1;
   const e=[1,1,8,0,10,25,75,100,150,240],sh=[5,8,10,15,20,30,48,70,110,458];c.chase.steps.forEach((s,i)=>{s.e=e[i];s.s=sh[i]});
+  // Dec 30: a different Chase each day, each worth 771 shards (30% of 2,569), last mission biggest; first $10 reachable every day
+  {const O='Open X Boxes',R='Reach X Box Tokens in Item Reveals',S='Spend X Box Tokens';
+   const DY=[[[O,O,S,R,S,R,S,R],[1,2,5,12,30,50,100,200],[10,15,25,35,45,60,90,491]],
+    [[O,R,S,O,S,R,S,R,S,R],[1,1,8,0,10,25,75,100,150,240],[5,8,10,15,20,30,48,70,110,455]],
+    [[S,S,O,S,S,R,S,S,S],[1,3,6,10,25,45,80,130,200],[6,10,16,22,30,40,55,80,512]],
+    [[O,S,R,S,R,S],[2,8,20,60,150,260],[15,25,45,70,110,506]],
+    [[R,O,R,S,R,R,S,R,R,R],[1,2,4,8,15,30,60,110,170,210],[5,8,12,18,25,35,50,75,105,438]],
+    [[O,R,S,O,R,S,R,S,R,S],[1,2,7,10,15,35,70,110,160,200],[6,9,12,16,22,32,48,72,110,444]],
+    [[O,S,R,S,R,S,R,S],[1,4,10,25,60,110,170,230],[10,20,30,40,60,80,110,421]]];
+   c.chase.byDay=DY.map(([t,e2,s2])=>e2.map((x,i)=>({t:t[i],e:x,s:s2[i]})))}
   c.crm=[{name:'Dynamo',shards:14,claim:80},{name:'CRM',shards:14,claim:20},{name:'Email marketing',shards:14,claim:30},{name:'Social media',shards:13,claim:20}];
   c.buy.shards=55;c.missions.forEach(m=>m.s=0);c.mini.days='';
   return c}},

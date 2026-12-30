@@ -84,6 +84,10 @@ table.hm td{text-align:center;padding:6px 2px;border:0;border-radius:6px;line-he
 table.hm td b{display:block;font-size:14px}
 table.hm td small{display:block;font-size:11px;font-weight:600;color:var(--ink);opacity:.85}
 table.hm td em{display:block;font-style:normal;font-size:9.5px;font-weight:700;margin-top:2px}
+table.xm td.xd{font-weight:600;text-align:center;border-radius:4px}
+table.xm td.xp{text-align:center;color:var(--ink)}
+table.xm td.xn{text-align:center;color:var(--mut)}
+table.xm th .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 table.hm tr.hmsep th,table.hm tr.hmsep td{border-top:2px solid var(--ln);padding-top:8px}
 table.hm td.hmx{font-size:12.5px;font-weight:600;background:var(--pan)}
 table.hm .pzt{display:inline-block;border:2px solid;border-radius:5px;padding:0 4px;font-size:11.5px;margin:1px}
@@ -494,6 +498,9 @@ function rSrc(){
    <div class="wkgrid"><figure><figcaption>Share of all players who have finished each puzzle, by end of day (estimate). Small figures show the rise that day. The last two rows: how many players clear the full Chase each day, and the day a player who clears every Chase (and nothing else) finishes each puzzle.</figcaption><div id="wkFin" class="wkc scroll"></div><p class="wkpath" id="wkPath"></p></figure>
    <figure><figcaption>Chase each day: reach the puzzle 1 mission, and clear the full Chase (estimate)</figcaption><div id="wkChase" class="wkc"></div></figure></div>
    <div class="scroll"><table class="eco" id="wkMoney"></table></div>
+   <h4 style="margin-top:14px">If a player clears at least X missions every Chase day <small>Chase shards only, exact, no player mix guess</small></h4>
+   <div class="scroll"><table class="eco xm" id="wkX"></table></div>
+   <p class="note">Each row is a player who clears at least the first X missions of every Chase day (all of a day's missions where that day has fewer than X). Shards add up across the week and carry over between puzzles. A puzzle cell shows the day it is finished, or how far the player gets into it by the end of the event. Wager, purchase and loss are over the whole event, before any puzzle prize. Gifts, purchases and other sources come on top.</p>
    <p class="note">Estimates come from the Data wager bands and the guessed player mix and play rates on the Players tab. The Chase-only line needs no guess: it is a player who clears every mission of every Chase day and earns nothing else.</p></div>
   ${ladder('chase',true)}`)+
  fold('mini','MiniGame','',['mini'],`<div class="fields" style="margin-bottom:10px">${fld('Runs on days','mini.days',{type:'text'})}<label>Only after a full Chase<span class="out" style="justify-content:flex-start">${inp('mini.gate',{type:'check',label:'Only after a full Chase'})}</span></label></div>${ladder('mini',false)}`);
@@ -516,8 +523,17 @@ document.addEventListener('change',e=>{if(e.target?.id!=='cfgFile')return;const 
   if(!added)throw 0;putSaved(sv);rCfg(`Added ${added} config${added===1?'':'s'} from the file.`);fillRes()}catch(err){rCfg('That file has no configs from this page.')}};r.readAsText(f)});
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('details.fold'))return;FOLD[d.dataset.fold]=d.open;try{localStorage.setItem(FOLDKEY,JSON.stringify(FOLD))}catch(x){}},true);
 
-function fillSup(){fillMix();fillReach();fillWeek()}
+function fillSup(){fillMix();fillReach();fillWeek();fillX()}
 const PZ_COL=['#e8400f','#e9a23b','#2a9d8f','#4f7cac','#7b5ea7','#b85c8a','#5e6f82'];
+function fillX(){const t=$('#wkX');if(!t)return;const days=D.days,L=D.P.length,maxS=Math.max(0,...D.chaseLads.map(l=>l.length));
+ let h=`<thead><tr><th>Missions a day</th><th>Wager</th><th>Purchase</th><th>Player loss</th><th>Chase shards</th><th>Share of all puzzles</th>${D.P.map((p,k)=>`<th><i class="dot" style="background:${PZ_COL[k%PZ_COL.length]}"></i>${esc(C.puzzles[k].name)}</th>`).join('')}</tr></thead><tbody>`;
+ for(let X=1;X<=maxS;X++){let sh=0,wg=0;const fin=new Array(L).fill(-1);let lvl=0;
+  for(let d=0;d<days;d++){if(!D.chaseOn[d])continue;const l=D.chaseLads[d];if(!l.length)continue;const st=l[Math.min(X,l.length)-1];sh+=st.cs;wg+=st.ce;while(lvl<L&&sh>=D.P[lvl].cumS-1e-9){fin[lvl]=d;lvl++}}
+  const share=D.T>0?Math.min(1,sh/D.T):NaN;
+  h+=`<tr><td>${X===maxS?`All (${X})`:`${X}+`}</td><td>${usd0(wg)}</td><td>${usd0(wg*D.recycle)}</td><td>${usd(wg*D.edge)}</td><td>${fmt(sh)}</td><td class="h">${pct(share,0)}</td>`+
+   D.P.map((p,k)=>{if(fin[k]>=0)return `<td class="xd" style="background:color-mix(in srgb,${PZ_COL[k%PZ_COL.length]} 30%,transparent)">Day ${fin[k]+1}</td>`;
+    if(k===lvl){const base=k?D.P[k-1].cumS:0,f=(sh-base)/D.P[k].S;return `<td class="xp">${f>0?pct(f,0):'0%'}</td>`}return `<td class="xn">0%</td>`}).join('')+`</tr>`}
+ t.innerHTML=h+`</tbody>`;}
 function fillWeek(){const box=$('#wkFin');if(!box||!R||!R.wk||R.wk.wager.length!==D.days||R.wk.fin[0].length!==D.P.length)return;
  const N=R.N,days=D.days,L=D.P.length,W=520,H=210,pl=40,pr=12,pt=10,pb=28,x=d=>pl+(days>1?d*(W-pl-pr)/(days-1):0),y=v=>pt+(1-v)*(H-pt-pb);
  // cumulative finish share per puzzle by day
